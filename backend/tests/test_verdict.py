@@ -1,5 +1,7 @@
 """Deterministic verdict synthesis — no DB, no LLM."""
 
+import pytest
+
 from app.interviews.verdict import (
     QuestionResult,
     build_practice_priorities,
@@ -36,6 +38,29 @@ def test_strong_interview_passes_at_mid():
     assert verdict.bar == 62.5
     assert verdict.overall == 75.0
     assert "Backend Engineer" in verdict.headline
+
+
+@pytest.mark.parametrize(
+    ("seniority", "role", "expected_round"),
+    [
+        ("senior", "Senior Backend Engineer", "a Senior Backend Engineer"),
+        ("staff", "Staff Engineer", "a Staff Engineer"),
+        ("senior", "Backend Engineer", "a senior Backend Engineer"),
+        ("mid", " Mid-level Backend Engineer ", "a Mid-level Backend Engineer"),
+        ("mid", "Middleware Engineer", "a mid Middleware Engineer"),
+        (" ", "Backend Engineer", "this"),
+        ("senior", " ", "this"),
+        (None, "Backend Engineer", "this"),
+        ("senior", None, "this"),
+    ],
+)
+def test_headline_includes_seniority_once_when_role_and_level_are_present(
+    seniority, role, expected_round
+):
+    verdict = build_verdict(
+        seniority=seniority, role=role, practice_tag=None, results=[_result(5)]
+    )
+    assert verdict.headline == f"You'd likely pass {expected_round} round."
 
 
 def test_same_scores_fail_at_senior_bar():

@@ -3,6 +3,7 @@ a report. Pure function of stored data — no LLM call, no new state — so the
 product's defining moment ("would you pass?") stays deterministic and testable.
 """
 
+import re
 from dataclasses import dataclass, field
 
 from app.interviews.schemas import PracticePriorityOut, VerdictOut
@@ -194,9 +195,13 @@ def build_verdict(
 
 
 def _round_label(seniority: str | None, role: str | None) -> str | None:
-    if role and seniority:
-        return f"{seniority} {role}"
-    return None
+    role = (role or "").strip()
+    seniority = (seniority or "").strip()
+    if not role or not seniority:
+        return None
+    if re.search(rf"\b{re.escape(seniority)}\b", role, re.IGNORECASE):
+        return role
+    return f"{seniority} {role}"
 
 
 def _headline(
