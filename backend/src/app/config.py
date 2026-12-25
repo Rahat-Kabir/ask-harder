@@ -19,7 +19,10 @@ class Settings(BaseSettings):
     session_ttl_days: int = 14
 
     # interviews per user per UTC calendar day; abandoned ones don't count
-    daily_interview_limit: int = 5
+    daily_interview_limit: int = 2
+    # site-wide cap across all users per UTC calendar day to bound LLM spend;
+    # 0 disables the site-wide cap
+    site_daily_interview_limit: int = 50
 
     # mock: deterministic flow, no API keys (tests + offline dev)
     # deepseek: real intake + plan + interviewer + Anthropic judge

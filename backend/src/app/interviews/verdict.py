@@ -87,6 +87,25 @@ def _practice_priority_reason(
     return f"{reason}."
 
 
+def _group_results_by_tag(
+    results: list[QuestionResult],
+) -> dict[str, list[QuestionResult]]:
+    results_by_tag: dict[str, list[QuestionResult]] = {}
+    for result in results:
+        distinct_tags = {raw_tag.strip() for raw_tag in result.tags if raw_tag.strip()}
+        for tag in distinct_tags:
+            results_by_tag.setdefault(tag, []).append(result)
+    return results_by_tag
+
+
+def build_skill_scores(results: list[QuestionResult]) -> dict[str, float]:
+    """Average /100 score per skill tag within one interview."""
+    return {
+        tag: to_hundred(_average_overall_score(tagged_results))
+        for tag, tagged_results in _group_results_by_tag(results).items()
+    }
+
+
 def build_practice_priorities(
     *,
     decision: str,
@@ -97,11 +116,7 @@ def build_practice_priorities(
     if decision == "pass" or limit <= 0:
         return []
 
-    results_by_tag: dict[str, list[QuestionResult]] = {}
-    for result in results:
-        distinct_tags = {raw_tag.strip() for raw_tag in result.tags if raw_tag.strip()}
-        for tag in distinct_tags:
-            results_by_tag.setdefault(tag, []).append(result)
+    results_by_tag = _group_results_by_tag(results)
 
     ranked_tags = sorted(
         results_by_tag.items(),

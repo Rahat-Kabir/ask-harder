@@ -92,6 +92,7 @@ function SiteFooter() {
       <span>ask-harder — a mock interviewer that actually says no.</span>
       <nav className="site-footer-links" aria-label="Footer">
         <Link to="/methodology">How we test the judge</Link>
+        <Link to="/sample">Sample report</Link>
         <a
           href="https://github.com/Rahat-Kabir/ask-harder"
           target="_blank"

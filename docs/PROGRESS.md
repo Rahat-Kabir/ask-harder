@@ -613,10 +613,35 @@ medium — see [eval_results.md](eval_results.md).
   3 new tests, each confirmed failing without the fix; browser-verified
   start → streamed probe → finish → report.
 
+- 2026-10-28 — Retake comparison ($0, "am I improving?"). Retakes now
+  remember their source (`interviews.retake_of_interview_id`, migration
+  `578168547e50`), and the retake's report shows a "Compared with your last
+  attempt" card: overall /100 before → after, verdict before → after, and a
+  row per skill tag both attempts tested. A retake gets a fresh plan, so the
+  comparison is by overall and shared tags, never question by question.
+  Computed at read time from stored scores (no LLM call, no stored
+  numbers); hidden when the source was deleted or never finished. 3 new
+  tests; browser-verified desktop + 390px, and the link back to the first
+  attempt.
+
 ### Judging latency instrumentation
 
 - Judging logs now correlate run, question, and provider-attempt durations by interview ID.
   Grounding retries have their own attempt number. Timings include failed attempts and omit interview content.
+
+- 2026-12-17 — First-visit friction & site-wide spend cap (pre-traffic hardening):
+  (1) Public `/sample` page (`SampleReportPage.tsx` + `sampleReport.ts`) renders a
+  full failing Senior Backend report (47.9/100 No vs 75 bar) with zero auth and zero
+  LLM cost, sharing display sections with `ReportPage.tsx` via `ReportSections.tsx`.
+  (2) Added Open Graph / Twitter meta tags in `frontend/index.html`, switched
+  `AuthPage.tsx` default tab to Register with a prominent `/sample` link, and added
+  3 one-click sample JD presets (`sampleJobDescriptions.ts`) on `IntakePage.tsx`.
+  (3) Added site-wide daily interview cap (`SITE_DAILY_INTERVIEW_LIMIT`, default 50,
+  `0` disables) and lowered default `DAILY_INTERVIEW_LIMIT` from 5 → 2 to bound API
+  spend under traffic spikes. `GET /api/quota` now includes `site_cap_reached`;
+  `POST /api/interviews` and `/retake` return 429 pointing to `/sample`, and
+  `IntakePage.tsx` disables creation with a `/sample` link when capped. 2 new API
+  tests; frontend lint/build + 156 backend tests + 92 mock evals verified.
 
 ## Known limitations
 

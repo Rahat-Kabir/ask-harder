@@ -77,7 +77,9 @@ job description ──► profile ──► question plan (hidden answer keys)
    onto 0–100), then per-question scores, evidence quotes, what you failed to
    mention, and a model answer per question. A non-passing report also names
    the two weakest skill areas, explains why each was selected, and links to
-   a focused drill. Answer keys are revealed only here.
+   a focused drill. A retake's report compares itself with the previous
+   attempt (overall, verdict, and each skill both tested). Answer keys are
+   revealed only here.
 
 ## The judge is tested, not trusted
 

@@ -49,6 +49,8 @@ class QuotaOut(BaseModel):
     used_today: int
     remaining: int
     resets_at: datetime
+    # True when the site-wide daily interview cap is reached across all users
+    site_cap_reached: bool = False
 
 
 class InterviewSummaryOut(BaseModel):
@@ -135,6 +137,24 @@ class PracticePriorityOut(BaseModel):
     reason: str
 
 
+class SkillScoreChangeOut(BaseModel):
+    tag: str
+    previous_score: float = Field(ge=0.0, le=100.0)
+    current_score: float = Field(ge=0.0, le=100.0)
+
+
+class PreviousAttemptOut(BaseModel):
+    # the interview this report's interview retook — a retake gets a fresh
+    # plan, so attempts compare by overall score and shared skill tags,
+    # never question by question
+    interview_id: uuid.UUID
+    finished_at: datetime
+    decision: Literal["pass", "borderline", "no"]
+    overall: float
+    # only tags both attempts tested, sorted by tag
+    skill_changes: list[SkillScoreChangeOut]
+
+
 class ReportOut(BaseModel):
     id: uuid.UUID
     status: Literal["complete"]
@@ -146,3 +166,5 @@ class ReportOut(BaseModel):
     verdict: VerdictOut
     practice_priorities: list[PracticePriorityOut]
     questions: list[ReportQuestionOut]
+    # null unless this interview is a retake of a still-visible, completed one
+    previous_attempt: PreviousAttemptOut | None = None

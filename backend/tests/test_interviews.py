@@ -21,6 +21,7 @@ from app.interviews.schemas import (
     MAX_PRACTICE_TAG_CHARS,
 )
 from app.interviews.service import InterviewService, recover_orphaned_interviews
+from app.llm.errors import LlmEmptyResponse
 from app.llm.mock import MockBackend
 from app.skills.service import to_hundred
 
@@ -228,7 +229,11 @@ async def _interview_status(interview_id: str) -> InterviewStatus:
         return interview.status
 
 
-async def test_startup_sweep_releases_orphaned_interviews(client):
+async def test_startup_sweep_releases_orphaned_interviews(client, monkeypatch):
+    from app.config import settings
+
+    # this test creates 4 interviews to cover each starting status
+    monkeypatch.setattr(settings, "daily_interview_limit", 5)
     # every deploy restarts the dyno, killing in-flight background tasks
     await _register(client)
     expected_status_after_sweep = {
@@ -329,6 +334,15 @@ async def test_concurrent_finish_judges_once(client, judging_logs):
             "stage=question " in message and f"position={position} " in message
             for message in completed_stages
         )
+
+
+class _JudgeFailsOnSecondQuestionBackend(MockBackend):
+    """The judge errors on one question the way a provider outage would."""
+
+    async def evaluate(self, question, turns):
+        if question.position == 1:
+            raise LlmEmptyResponse("Anthropic judge returned no parsed output")
+        return await super().evaluate(question, turns)
 
 
 async def test_oversized_answer_is_422(client):
@@ -541,6 +555,72 @@ async def test_retake_respects_quota(client, monkeypatch):
     assert blocked.status_code == 429
 
 
+async def _skip_through_interview(client, interview_id: str) -> None:
+    # every question skipped → judged at the floor (all 1s, 0/100)
+    await client.post(f"/api/interviews/{interview_id}/start")
+    for _ in range(3):
+        skipped = await client.post(f"/api/interviews/{interview_id}/skip")
+        assert skipped.status_code == 200
+    finish = await client.post(f"/api/interviews/{interview_id}/finish")
+    assert finish.status_code == 200
+
+
+async def test_retake_report_compares_with_previous_attempt(client):
+    await _register(client)
+    source_id = await _create_interview(client)
+    await _skip_through_interview(client, source_id)
+    source_report = (await client.get(f"/api/interviews/{source_id}/report")).json()
+    # a first attempt has nothing to compare against
+    assert source_report["previous_attempt"] is None
+
+    retake = await client.post(f"/api/interviews/{source_id}/retake")
+    retake_id = retake.json()["id"]
+    await _complete_interview(client, retake_id)
+    retake_report = (await client.get(f"/api/interviews/{retake_id}/report")).json()
+
+    previous_attempt = retake_report["previous_attempt"]
+    assert previous_attempt["interview_id"] == source_id
+    # matches what the source's own report showed
+    assert previous_attempt["overall"] == source_report["verdict"]["overall"]
+    assert previous_attempt["decision"] == source_report["verdict"]["decision"]
+    assert previous_attempt["finished_at"] == source_report["finished_at"]
+
+    # same JD → the mock plans the same tags, so every tag is comparable
+    source_tags = {
+        tag for question in source_report["questions"] for tag in question["tags"]
+    }
+    skill_changes = previous_attempt["skill_changes"]
+    assert [change["tag"] for change in skill_changes] == sorted(source_tags)
+    for change in skill_changes:
+        assert change["previous_score"] == pytest.approx(to_hundred(1.0))
+        assert change["current_score"] > change["previous_score"]
+
+
+async def test_retake_of_deleted_interview_has_no_comparison(client):
+    await _register(client)
+    source_id = await _create_interview(client)
+    await _skip_through_interview(client, source_id)
+    retake = await client.post(f"/api/interviews/{source_id}/retake")
+    retake_id = retake.json()["id"]
+    await client.delete(f"/api/interviews/{source_id}")
+
+    await _complete_interview(client, retake_id)
+    report = await client.get(f"/api/interviews/{retake_id}/report")
+    assert report.json()["previous_attempt"] is None
+
+
+async def test_retake_of_unfinished_interview_has_no_comparison(client):
+    await _register(client)
+    # retaken while still `ready` — there are no scores to compare against
+    source_id = await _create_interview(client)
+    retake = await client.post(f"/api/interviews/{source_id}/retake")
+    retake_id = retake.json()["id"]
+
+    await _complete_interview(client, retake_id)
+    report = await client.get(f"/api/interviews/{retake_id}/report")
+    assert report.json()["previous_attempt"] is None
+
+
 async def test_delete_interview_hides_it_everywhere(client):
     await _register(client)
     interview_id = await _create_interview(client)
@@ -615,6 +695,7 @@ async def test_quota_endpoint_reports_usage(client, monkeypatch):
     assert body["used_today"] == 1
     assert body["remaining"] == 4
     assert body["resets_at"]
+    assert body["site_cap_reached"] is False
 
 
 async def test_quota_refunds_abandoned_interviews(client, monkeypatch):
@@ -651,6 +732,56 @@ async def test_quota_refunds_abandoned_interviews(client, monkeypatch):
 
 async def test_quota_requires_auth(client):
     assert (await client.get("/api/quota")).status_code == 401
+
+
+async def test_site_quota_blocks_across_users_and_reports_flag(client, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "daily_interview_limit", 5)
+    monkeypatch.setattr(settings, "site_daily_interview_limit", 1)
+
+    await _register(
+        client,
+        {"email": "first-candidate@example.com", "password": "strong-password-1"},
+    )
+    await _create_interview(client)
+    await client.post("/api/auth/logout")
+
+    # A brand-new account still hits the site-wide daily cap.
+    await _register(
+        client,
+        {"email": "second-candidate@example.com", "password": "strong-password-2"},
+    )
+    quota_response = await client.get("/api/quota")
+    assert quota_response.status_code == 200
+    quota_body = quota_response.json()
+    assert quota_body["used_today"] == 0
+    assert quota_body["remaining"] == 5
+    assert quota_body["site_cap_reached"] is True
+
+    blocked_response = await client.post(
+        "/api/interviews",
+        json={"jd_text": JD, "session_type": "screen"},
+    )
+    assert blocked_response.status_code == 429
+    assert "site" in blocked_response.json()["detail"].lower()
+
+
+async def test_site_quota_zero_disables_cap(client, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "daily_interview_limit", 5)
+    monkeypatch.setattr(settings, "site_daily_interview_limit", 0)
+
+    await _register(
+        client,
+        {"email": "unlimited-site@example.com", "password": "strong-password-3"},
+    )
+    await _create_interview(client)
+
+    quota_response = await client.get("/api/quota")
+    assert quota_response.status_code == 200
+    assert quota_response.json()["site_cap_reached"] is False
 
 
 async def test_answer_before_start_is_409(client):

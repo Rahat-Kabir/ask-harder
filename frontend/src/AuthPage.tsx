@@ -29,7 +29,7 @@ const STEPS = [
 ]
 
 export function AuthPage({ onAuthed }: { onAuthed: (user: User) => void }) {
-  const [mode, setMode] = useState<Mode>('login')
+  const [mode, setMode] = useState<Mode>('register')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -98,6 +98,9 @@ export function AuthPage({ onAuthed }: { onAuthed: (user: User) => void }) {
             ))}
           </div>
         </figure>
+        <Link to="/sample" className="landing-link">
+          Inspect a full sample report →
+        </Link>
 
         <section className="landing-section landing-steps">
           <p className="landing-eyebrow">How it works</p>
@@ -138,6 +141,7 @@ export function AuthPage({ onAuthed }: { onAuthed: (user: User) => void }) {
 
         <footer className="landing-foot">
           <Link to="/methodology">Methodology</Link>
+          <Link to="/sample">Sample report</Link>
           <a
             href="https://github.com/Rahat-Kabir/ask-harder"
             target="_blank"

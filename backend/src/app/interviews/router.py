@@ -21,6 +21,7 @@ from app.interviews.service import (
     InterviewNotFound,
     InterviewService,
     QuotaExceeded,
+    SiteQuotaExceeded,
 )
 from app.interviews.sse import format_keepalive, format_sse
 from app.interviews.state_machine import InvalidTransition
@@ -55,6 +56,14 @@ async def create_interview(
             session_type=body.session_type,
             practice_tag=body.practice_tag,
         )
+    except SiteQuotaExceeded:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            (
+                "Daily site interview limit reached — "
+                "try the sample report or come back after midnight UTC"
+            ),
+        ) from None
     except QuotaExceeded:
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
@@ -88,6 +97,14 @@ async def retake_interview(
         created = await _service.retake(db, interview_id, user)
     except InterviewNotFound:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Interview not found") from None
+    except SiteQuotaExceeded:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            (
+                "Daily site interview limit reached — "
+                "try the sample report or come back after midnight UTC"
+            ),
+        ) from None
     except QuotaExceeded:
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,

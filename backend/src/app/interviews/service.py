@@ -25,9 +25,11 @@ from app.interviews.schemas import (
     InterviewListOut,
     InterviewStateOut,
     InterviewSummaryOut,
+    PreviousAttemptOut,
     QuotaOut,
     ReportOut,
     ReportQuestionOut,
+    SkillScoreChangeOut,
     TurnOut,
 )
 from app.interviews.state_machine import (
@@ -42,6 +44,7 @@ from app.interviews.state_machine import (
 from app.interviews.verdict import (
     QuestionResult,
     build_practice_priorities,
+    build_skill_scores,
     build_verdict,
 )
 from app.llm.composite import CompositeLlmBackend
@@ -101,6 +104,25 @@ async def count_interviews_today(db: AsyncSession, user_id: uuid.UUID) -> int:
             .select_from(Interview)
             .where(
                 Interview.user_id == user_id,
+                Interview.created_at >= day_start,
+                Interview.status != InterviewStatus.abandoned,
+            )
+        )
+    ).scalar_one()
+
+
+async def count_site_interviews_today(db: AsyncSession) -> int:
+    """Total non-abandoned interviews across all users since UTC midnight.
+
+    Used to enforce a site-wide daily LLM spend cap even if many accounts
+    are created. Soft-deleted interviews still count for the same reason.
+    """
+    day_start, _ = _utc_day_bounds()
+    return (
+        await db.execute(
+            select(func.count())
+            .select_from(Interview)
+            .where(
                 Interview.created_at >= day_start,
                 Interview.status != InterviewStatus.abandoned,
             )
@@ -174,8 +196,15 @@ class InterviewService:
         resume_text: str | None,
         session_type: SessionType,
         practice_tag: str | None = None,
+        retake_of_interview_id: uuid.UUID | None = None,
     ) -> CreateInterviewOut:
-        # quota gate before any row or LLM spend; abandoned don't count
+        # quota gates before any row or LLM spend; abandoned don't count
+        if settings.site_daily_interview_limit > 0:
+            site_used_today = await count_site_interviews_today(db)
+            if site_used_today >= settings.site_daily_interview_limit:
+                _, resets_at = _utc_day_bounds()
+                raise SiteQuotaExceeded(resets_at)
+
         used_today = await count_interviews_today(db, user.id)
         if used_today >= settings.daily_interview_limit:
             _, resets_at = _utc_day_bounds()
@@ -188,6 +217,7 @@ class InterviewService:
             resume_text=resume_text,
             session_type=session_type,
             practice_tag=practice_tag,
+            retake_of_interview_id=retake_of_interview_id,
         )
         db.add(interview)
         await db.commit()
@@ -294,6 +324,7 @@ class InterviewService:
             resume_text=source.resume_text,
             session_type=source.session_type,
             practice_tag=source.practice_tag,
+            retake_of_interview_id=source.id,
         )
 
     async def delete_interview(
@@ -325,12 +356,18 @@ class InterviewService:
 
     async def get_quota(self, db: AsyncSession, user: User) -> QuotaOut:
         used_today = await count_interviews_today(db, user.id)
+        site_cap_reached = (
+            settings.site_daily_interview_limit > 0
+            and (await count_site_interviews_today(db))
+            >= settings.site_daily_interview_limit
+        )
         _, resets_at = _utc_day_bounds()
         return QuotaOut(
             limit=settings.daily_interview_limit,
             used_today=used_today,
             remaining=max(settings.daily_interview_limit - used_today, 0),
             resets_at=resets_at,
+            site_cap_reached=site_cap_reached,
         )
 
     async def get_state(
@@ -736,6 +773,9 @@ class InterviewService:
             decision=verdict.decision,
             results=question_results,
         )
+        previous_attempt = await self._build_previous_attempt(
+            db, interview, question_results
+        )
 
         return ReportOut(
             id=interview.id,
@@ -747,7 +787,90 @@ class InterviewService:
             verdict=verdict,
             practice_priorities=practice_priorities,
             questions=report_questions,
+            previous_attempt=previous_attempt,
         )
+
+    async def _build_previous_attempt(
+        self,
+        db: AsyncSession,
+        interview: Interview,
+        current_question_results: list[QuestionResult],
+    ) -> PreviousAttemptOut | None:
+        """The "vs your last attempt" comparison for a retake. None when this
+        isn't a retake, or the retaken interview is deleted or unfinished."""
+        if interview.retake_of_interview_id is None:
+            return None
+        previous_interview = await db.get(Interview, interview.retake_of_interview_id)
+        if (
+            previous_interview is None
+            or previous_interview.user_id != interview.user_id
+            or previous_interview.deleted_at is not None
+            or previous_interview.status != InterviewStatus.complete
+            or previous_interview.finished_at is None
+        ):
+            return None
+
+        previous_question_results = await self._load_question_results(
+            db, previous_interview.id
+        )
+        if not previous_question_results:
+            return None
+        # judged against the previous attempt's own profile, so its verdict
+        # matches what its own report showed
+        previous_profile = (
+            Profile.model_validate(previous_interview.profile_json)
+            if previous_interview.profile_json is not None
+            else None
+        )
+        previous_verdict = build_verdict(
+            seniority=previous_profile.seniority if previous_profile else None,
+            role=previous_profile.role if previous_profile else None,
+            practice_tag=previous_interview.practice_tag,
+            results=previous_question_results,
+        )
+
+        # a retake gets a fresh plan, so only skills both attempts tested
+        # can be compared
+        previous_skill_scores = build_skill_scores(previous_question_results)
+        current_skill_scores = build_skill_scores(current_question_results)
+        shared_tags = sorted(previous_skill_scores.keys() & current_skill_scores.keys())
+        skill_changes = [
+            SkillScoreChangeOut(
+                tag=tag,
+                previous_score=previous_skill_scores[tag],
+                current_score=current_skill_scores[tag],
+            )
+            for tag in shared_tags
+        ]
+
+        return PreviousAttemptOut(
+            interview_id=previous_interview.id,
+            finished_at=previous_interview.finished_at,
+            decision=previous_verdict.decision,
+            overall=previous_verdict.overall,
+            skill_changes=skill_changes,
+        )
+
+    async def _load_question_results(
+        self, db: AsyncSession, interview_id: uuid.UUID
+    ) -> list[QuestionResult]:
+        """Judged per-question results for an interview, in plan order —
+        what the verdict and per-skill scores are computed from."""
+        questions = await self._load_questions(db, interview_id)
+        evaluations = await self._load_evaluations(db, interview_id)
+        eval_by_question = {
+            evaluation.question_id: evaluation for evaluation in evaluations
+        }
+        return [
+            QuestionResult(
+                qtype=str(question.qtype),
+                tags=list(question.tags),
+                scores=Scores.model_validate(eval_by_question[question.id].scores_json),
+                missing_points=list(eval_by_question[question.id].missing_points_json),
+            )
+            for question in questions
+            if question.id in eval_by_question
+        ]
 
     async def list_interviews(self, db: AsyncSession, user: User) -> InterviewListOut:
         interviews = (
@@ -1088,3 +1211,7 @@ class QuotaExceeded(Exception):
     def __init__(self, resets_at: datetime) -> None:
         self.resets_at = resets_at
         super().__init__("Daily interview limit reached")
+
+
+class SiteQuotaExceeded(QuotaExceeded):
+    """Raised when the site-wide daily interview cap is reached across all users."""

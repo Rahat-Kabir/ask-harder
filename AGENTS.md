@@ -87,7 +87,7 @@ CLAUDE.md.
 
 | File | ~Lines | Purpose |
 |---|---|---|
-| `backend/src/app/interviews/service.py` | 1000 | Orchestration core: lifecycle, DB, LLM calls, background judging |
+| `backend/src/app/interviews/service.py` | 1170 | Orchestration core: lifecycle, DB, LLM calls, background judging |
 | `backend/src/app/interviews/state_machine.py` | 65 | Flow rules, probe cap (2), transition guards |
 | `backend/src/app/interviews/verdict.py` | 250 | Deterministic verdict and recovery priorities, seniority-banded |
 | `backend/src/app/schemas.py` | 115 | Typed LLM I/O contracts (Profile, Plan, Evaluation, …) |
@@ -101,7 +101,9 @@ CLAUDE.md.
 | `backend/evals/conftest.py` | 210 | Eval harness: fixture loading, judge selection, results writer |
 | `frontend/src/api.ts` | 335 | Typed fetch wrapper for `/api/*` |
 | `frontend/src/InterviewPage.tsx` | 565 | SSE chat, answer/skip/finish, judging poll |
-| `frontend/src/ReportPage.tsx` | 525 | Verdict banner, recovery plan, scorecard, rubric checklist, drill CTA |
+| `frontend/src/ReportPage.tsx` | 350 | Authenticated report shell, retake comparison, drill/delete actions |
+| `frontend/src/ReportSections.tsx` | 360 | Shared report display sections (verdict, scorecard, recovery plan, rubric checklist) |
+| `frontend/src/SampleReportPage.tsx` + `sampleReport.ts` | 75+360 | Public `/sample` failing report (no auth, static data) |
 | `frontend/src/scoring.ts` | 60 | 1–5 → /100 mapping, bands, labels — mirrors backend scaling |
 
 ## Commands

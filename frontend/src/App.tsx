@@ -16,6 +16,7 @@ import { Layout } from './Layout'
 import { MethodologyPage } from './MethodologyPage'
 import { ProfilePage } from './ProfilePage'
 import { ReportPage } from './ReportPage'
+import { SampleReportPage } from './SampleReportPage'
 import { LoadingState } from './LoadingState'
 import { SkillDetailPage } from './SkillDetailPage'
 import { SkillsPage } from './SkillsPage'
@@ -33,6 +34,7 @@ function titleForPath(pathname: string): string {
     '/skills': 'Skills · ask-harder',
     '/profile': 'Profile · ask-harder',
     '/methodology': 'Methodology · ask-harder',
+    '/sample': 'Sample report · ask-harder',
   }
   if (exact[pathname]) return exact[pathname]
   if (pathname.endsWith('/report')) return 'Report · ask-harder'
@@ -71,8 +73,9 @@ export default function App() {
     <BrowserRouter>
       <TitleSync />
       <Routes>
-        {/* public — the eval-results page needs no account */}
+        {/* public — the eval results and sample report need no account */}
         <Route path="methodology" element={<MethodologyPage />} />
+        <Route path="sample" element={<SampleReportPage />} />
         {auth === 'anonymous' ? (
           <Route
             path="*"

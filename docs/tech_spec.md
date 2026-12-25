@@ -116,6 +116,8 @@ What actually exists, updated as it changes.
   `session_type` enum (`screen|round|full_loop`, default `round`),
   `practice_tag` text nullable (set for skill drills instead of jd_text),
   `deleted_at` timestamptz nullable (soft delete),
+  `retake_of_interview_id` FK → interviews **SET NULL**, nullable (the
+  interview a retake retook; null for first attempts),
   `current_question_position` int nullable, `created_at`, `finished_at`.
 - `questions`: `id` UUID pk, `interview_id` FK CASCADE, `position` int,
   unique `(interview_id, position)`, `qtype` enum, `text`, `answer_key_json`
@@ -186,7 +188,8 @@ What actually exists, updated as it changes.
   (`recompute_skill_scores`) so averages keep matching the receipts.
 - `POST /api/interviews/{id}/retake` → fresh interview from the source's
   stored `jd_text`/`practice_tag` + `resume_text` + `session_type`, new
-  plan; same 201/202 shape as create; 404 not owned, 429 quota.
+  plan; same 201/202 shape as create; 404 not owned, 429 quota. Stores
+  the source in `retake_of_interview_id`.
 - `GET /api/quota` → 200 `{limit, used_today, remaining, resets_at}`;
   401 without session. Rendered on intake (counter + disabled submit at
   zero) and profile.
@@ -249,6 +252,13 @@ What actually exists, updated as it changes.
   (`tag`, 0–100 `score`, grounded `reason`), ranked by the current interview's
   per-tag average. Reasons name the weakest dimension and missed rubric-point
   count. They are derived at read time with no LLM call or stored column.
+  Retakes also include `previous_attempt` (`interview_id`, `finished_at`,
+  `decision`, 0–100 `overall`, `skill_changes: [{tag, previous_score,
+  current_score}]`), recomputed at read time from the retaken interview's
+  stored scores and its own profile. A retake has a fresh plan, so it
+  compares overall and the tags both attempts tested — never question by
+  question. Null for first attempts, or when the retaken interview is
+  deleted or not complete.
 - `GET /api/interviews/{id}/stream` → SSE (`text/event-stream`). Events:
   `question`, `token`, `interviewer_done`, `interview_complete`. Probes
   stream one `token` per LLM delta; planned questions chunk text. `InterviewEventBus` (in-process)

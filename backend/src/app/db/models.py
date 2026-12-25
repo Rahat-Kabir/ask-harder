@@ -94,6 +94,11 @@ class Interview(Base):
     session_type: Mapped[SessionType] = mapped_column(
         Enum(SessionType, name="session_type"), default=SessionType.round
     )
+    # set on retakes: the interview this one retook, so the report can show
+    # "vs your last attempt". Null for first attempts and pre-feature rows.
+    retake_of_interview_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("interviews.id", ondelete="SET NULL"), nullable=True
+    )
     # set when the interview starts; indexes into the ordered questions list
     current_question_position: Mapped[int | None] = mapped_column(
         Integer, nullable=True

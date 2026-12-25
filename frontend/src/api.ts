@@ -119,6 +119,23 @@ export type PracticePriority = {
   reason: string
 }
 
+export type SkillScoreChange = {
+  tag: string
+  previous_score: number
+  current_score: number
+}
+
+// The interview a retake retook. A retake gets fresh questions, so attempts
+// compare by overall and by skill tags both tested — never question by question.
+export type PreviousAttempt = {
+  interview_id: string
+  finished_at: string
+  decision: Verdict['decision']
+  overall: number
+  // only tags both attempts tested, sorted by tag
+  skill_changes: SkillScoreChange[]
+}
+
 export type Report = {
   id: string
   status: 'complete'
@@ -130,6 +147,8 @@ export type Report = {
   verdict: Verdict
   practice_priorities: PracticePriority[]
   questions: ReportQuestion[]
+  // null unless this is a retake of a still-visible, completed interview
+  previous_attempt: PreviousAttempt | null
 }
 
 export type InterviewSummary = {
@@ -151,6 +170,7 @@ export type Quota = {
   used_today: number
   remaining: number
   resets_at: string
+  site_cap_reached: boolean
 }
 
 export type Skill = {

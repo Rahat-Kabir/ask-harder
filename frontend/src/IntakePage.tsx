@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   api,
   ApiError,
@@ -8,6 +8,7 @@ import {
   type Quota,
   type SessionType,
 } from './api'
+import { SAMPLE_JOB_DESCRIPTIONS } from './sampleJobDescriptions'
 
 const SESSION_OPTIONS: {
   value: SessionType
@@ -63,6 +64,7 @@ export function IntakePage() {
   }, [])
 
   const quotaSpent = quota !== null && quota.remaining === 0
+  const siteCapReached = quota?.site_cap_reached === true
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -95,6 +97,20 @@ export function IntakePage() {
       </p>
 
       <form className="intake-form" onSubmit={submit}>
+        <div className="sample-jds" role="group" aria-label="Sample job descriptions">
+          <span className="sample-jds-label">No JD handy? Try a sample:</span>
+          {SAMPLE_JOB_DESCRIPTIONS.map((sampleJobDescription) => (
+            <button
+              key={sampleJobDescription.label}
+              type="button"
+              className="sample-jd-button"
+              onClick={() => setJdText(sampleJobDescription.jdText)}
+            >
+              {sampleJobDescription.label}
+            </button>
+          ))}
+        </div>
+
         <label>
           Job description
           <textarea
@@ -159,7 +175,15 @@ export function IntakePage() {
           </p>
         )}
 
-        {quota && (
+        {siteCapReached && (
+          <p className="site-cap-banner" role="status">
+            Today&apos;s site-wide interview cap has been reached — resets at
+            midnight UTC.{' '}
+            <Link to="/sample">Inspect a full sample report →</Link>
+          </p>
+        )}
+
+        {quota && !siteCapReached && (
           <p className="quota-line">
             {quotaSpent
               ? 'Daily limit reached — resets at midnight UTC.'
@@ -170,7 +194,7 @@ export function IntakePage() {
         <button
           type="submit"
           className="primary-button"
-          disabled={busy || quotaSpent}
+          disabled={busy || quotaSpent || siteCapReached}
         >
           {busy ? 'Building your interview…' : 'Create interview'}
         </button>
