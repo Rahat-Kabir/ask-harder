@@ -22,3 +22,8 @@ Thumbs.db
 .playwright-mcp/
 # stray screenshots from browser-driven testing (saved to repo root)
 /*.png
+
+# local agent skills
+.agents/
+skills-lock.json
+
