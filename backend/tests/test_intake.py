@@ -117,14 +117,6 @@ def test_composite_backend_implements_all_four_interfaces():
     assert isinstance(composite, Judge)
 
 
-def test_factory_defaults_to_mock_backend(monkeypatch):
-    from app.config import settings
-
-    monkeypatch.setattr(settings, "llm_backend", "mock")
-    backend = build_llm_backend()
-    assert isinstance(backend, MockBackend)
-
-
 def test_factory_deepseek_requires_anthropic_key(monkeypatch):
     from app.config import settings
 

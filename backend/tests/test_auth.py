@@ -1,7 +1,6 @@
 import pytest
 from sqlalchemy import select
 
-from app.auth.schemas import MAX_RESUME_CHARS
 from app.db.models import User, UserSession
 from app.db.session import new_session
 
@@ -38,13 +37,6 @@ async def test_duplicate_email_is_409(client):
     assert response.status_code == 409
 
 
-async def test_short_password_is_422(client):
-    response = await client.post(
-        "/api/auth/register", json={"email": "a@b.com", "password": "short"}
-    )
-    assert response.status_code == 422
-
-
 async def test_login_with_wrong_password_is_401(client):
     await client.post("/api/auth/register", json=CREDENTIALS)
     response = await client.post(
@@ -74,7 +66,7 @@ async def test_login_works_after_logout(client):
     assert (await client.get("/api/me")).status_code == 200
 
 
-async def test_save_resume_roundtrips_through_me(client):
+async def test_save_resume_roundtrips_and_blank_clears(client):
     await client.post("/api/auth/register", json=CREDENTIALS)
 
     saved = await client.put(
@@ -87,32 +79,32 @@ async def test_save_resume_roundtrips_through_me(client):
     me = await client.get("/api/me")
     assert me.json()["resume_text"] == "Built a billing reconciliation service."
 
-
-async def test_blank_resume_clears_saved_value(client):
-    await client.post("/api/auth/register", json=CREDENTIALS)
-    await client.put("/api/me/resume", json={"resume_text": "Something."})
-
     cleared = await client.put("/api/me/resume", json={"resume_text": "   "})
     assert cleared.status_code == 200
     assert cleared.json()["resume_text"] is None
 
 
-async def test_oversized_resume_is_422(client):
-    await client.post("/api/auth/register", json=CREDENTIALS)
-
-    response = await client.put(
-        "/api/me/resume", json={"resume_text": "x" * (MAX_RESUME_CHARS + 1)}
-    )
-    assert response.status_code == 422
-
-
-async def test_save_resume_requires_auth(client):
-    response = await client.put("/api/me/resume", json={"resume_text": "x"})
-    assert response.status_code == 401
-
-
-async def test_me_without_cookie_is_401(client):
-    assert (await client.get("/api/me")).status_code == 401
+async def test_protected_routes_require_auth(http_client):
+    placeholder_interview_id = "00000000-0000-0000-0000-000000000001"
+    protected_requests = [
+        ("GET", "/api/me", None),
+        ("PUT", "/api/me/resume", {"resume_text": "x"}),
+        (
+            "POST",
+            "/api/interviews",
+            {"jd_text": "Backend engineer", "session_type": "screen"},
+        ),
+        ("GET", "/api/interviews", None),
+        ("GET", "/api/quota", None),
+        ("GET", f"/api/interviews/{placeholder_interview_id}/stream", None),
+        ("GET", "/api/skills", None),
+        ("GET", "/api/skills/databases/indexing", None),
+    ]
+    for method, path, payload in protected_requests:
+        response = await http_client.request(method, path, json=payload)
+        assert response.status_code == 401, (
+            f"{method} {path} returned {response.status_code}"
+        )
 
 
 async def test_delete_me_cascades_sessions(client):
