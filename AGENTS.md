@@ -101,6 +101,7 @@ CLAUDE.md.
 | `backend/evals/conftest.py` | 210 | Eval harness: fixture loading, judge selection, results writer |
 | `frontend/src/api.ts` | 335 | Typed fetch wrapper for `/api/*` |
 | `frontend/src/InterviewPage.tsx` | 565 | SSE chat, answer/skip/finish, judging poll |
+| `frontend/src/useInterviewVoice.ts` | 125 | Browser dictation and optional question playback |
 | `frontend/src/ReportPage.tsx` | 350 | Authenticated report shell, retake comparison, drill/delete actions |
 | `frontend/src/ReportSections.tsx` | 360 | Shared report display sections (verdict, scorecard, recovery plan, rubric checklist) |
 | `frontend/src/SampleReportPage.tsx` + `sampleReport.ts` | 75+360 | Public `/sample` failing report (no auth, static data) |

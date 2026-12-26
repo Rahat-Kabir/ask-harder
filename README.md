@@ -44,6 +44,11 @@ The trust claims above are engineering constraints, not prompt hopes:
 
 ## How it works
 
+In supported browsers, **Speak answer** dictates English into the editable
+answer box. Stop speaking and review the text before sending. **Read aloud**
+plays the current question and future follow-ups. Both are optional. The app
+receives text only, but your browser may send audio to its speech service.
+
 ```
 job description ──► profile ──► question plan (hidden answer keys)
                                       │

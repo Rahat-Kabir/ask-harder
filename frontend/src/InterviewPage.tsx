@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { formatTag, SESSION_LABELS } from './formatTag'
 import { LoadingState } from './LoadingState'
+import { useInterviewVoice } from './useInterviewVoice'
 import { QUESTION_TYPE_INTENT } from './qtypeMeta'
 import {
   api,
@@ -142,6 +143,14 @@ export function InterviewPage() {
   const [awaitingAnswer, setAwaitingAnswer] = useState(false)
   const [canSubmitFinish, setCanSubmitFinish] = useState(false)
   const [answerText, setAnswerText] = useState('')
+  const latestMessage = messages[messages.length - 1]
+  const voice = useInterviewVoice(
+    awaitingAnswer,
+    latestMessage?.role === 'interviewer' && !latestMessage.streaming
+      ? latestMessage
+      : undefined,
+    setAnswerText,
+  )
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState<InterviewProgress | null>(null)
@@ -358,9 +367,14 @@ export function InterviewPage() {
 
   async function submitAnswer(event: FormEvent) {
     event.preventDefault()
-    if (!id || !answerText.trim()) return
+    const combinedAnswerText = [answerText.trim(), voice.interimTranscript.trim()]
+      .filter(Boolean)
+      .join(' ')
+      .slice(0, MAX_ANSWER_CHARS)
+    if (!id || !combinedAnswerText) return
 
-    const text = answerText.trim()
+    voice.stopVoice()
+    const text = combinedAnswerText
     setAnswerText('')
     setAwaitingAnswer(false)
     setBusy(true)
@@ -398,6 +412,8 @@ export function InterviewPage() {
 
   async function skipQuestion() {
     if (!id) return
+    voice.stopVoice()
+    setAnswerText('')
     setAwaitingAnswer(false)
     setBusy(true)
     setError(null)
@@ -452,21 +468,33 @@ export function InterviewPage() {
         <div className="interview-meta-header">
           <h1>Interview</h1>
           {progress && (
-            <span className="question-progress">
-              Question {progress.current} of {progress.total}
-              {questionType && (
-                <span className="question-type-tag">
-                  {' '}
-                  · {QUESTION_TYPE_LABELS[questionType]}
-                </span>
+            <div className="interview-meta-controls">
+              {voice.isReadAloudSupported && !canSubmitFinish && (
+                <button
+                  type="button"
+                  className="secondary-button voice-toggle"
+                  aria-pressed={voice.readAloud}
+                  onClick={voice.toggleReadAloud}
+                >
+                  Read aloud
+                </button>
               )}
-              {elapsedSeconds !== null && (
-                <span className="question-clock">
-                  {' '}
-                  · {formatElapsed(elapsedSeconds)}
-                </span>
-              )}
-            </span>
+              <span className="question-progress">
+                Question {progress.current} of {progress.total}
+                {questionType && (
+                  <span className="question-type-tag">
+                    {' '}
+                    · {QUESTION_TYPE_LABELS[questionType]}
+                  </span>
+                )}
+                {elapsedSeconds !== null && (
+                  <span className="question-clock">
+                    {' '}
+                    · {formatElapsed(elapsedSeconds)}
+                  </span>
+                )}
+              </span>
+            </div>
           )}
         </div>
         <p className="lede">
@@ -535,9 +563,15 @@ export function InterviewPage() {
               maxLength={MAX_ANSWER_CHARS}
               placeholder="Answer as you'd say it out loud in a real interview — be specific and concrete. Vague answers score low."
               disabled={busy}
-              required
+              required={!voice.interimTranscript.trim()}
             />
           </label>
+          {voice.recording && (
+            <p className="voice-status" role="status">
+              {voice.interimTranscript || 'Listening…'}
+            </p>
+          )}
+          {voice.voiceError && <p className="error" role="alert">{voice.voiceError}</p>}
           <div className="answer-actions">
             <button type="submit" className="primary-button" disabled={busy}>
               {busy ? 'Sending…' : 'Send answer'}
@@ -551,6 +585,18 @@ export function InterviewPage() {
             >
               Skip
             </button>
+            {voice.isVoiceInputSupported && (
+              <button
+                type="button"
+                className="secondary-button voice-toggle"
+                aria-pressed={voice.recording}
+                onClick={voice.toggleRecording}
+                disabled={busy}
+              >
+                {voice.recording && <span className="recording-dot" aria-hidden="true" />}
+                {voice.recording ? 'Stop speaking' : 'Speak answer'}
+              </button>
+            )}
           </div>
         </form>
       )}

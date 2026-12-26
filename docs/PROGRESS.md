@@ -4,6 +4,9 @@ Build status for ask-harder v1.
 
 ## Status
 
+Live interviews now support optional English dictation and question playback
+through the browser Web Speech API. Text entry works independently of both.
+
 | # | Milestone | Status | Notes |
 |---|---|---|---|
 | 1 | Skeleton (FastAPI, compose, schema, Alembic, auth, React shell) | **done** | Full-stack foundation verified end-to-end |
