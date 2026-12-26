@@ -27,6 +27,7 @@ What actually exists, updated as it changes.
   single typed fetch wrapper. Dev: Vite proxies `/api` → `127.0.0.1:8000`
   (same-origin, cookies work, no CORS). `react-router-dom` routes:
   `/`, `/interviews/new`, `/interviews/:id`, `/interviews/:id/report`,
+  `/r/:token` (public anonymous read-only shared report),
   `/skills`, `/skills/*` (splat, not `:tag` — tags contain slashes),
   `/profile` (account stats client-side from existing endpoints + delete
   account via `DELETE /api/me`; header email links here).
@@ -116,6 +117,8 @@ What actually exists, updated as it changes.
   `session_type` enum (`screen|round|full_loop`, default `round`),
   `practice_tag` text nullable (set for skill drills instead of jd_text),
   `deleted_at` timestamptz nullable (soft delete),
+  `share_token` varchar(64) unique nullable (opt-in anonymous public report link;
+  cleared on revoke or soft delete),
   `retake_of_interview_id` FK → interviews **SET NULL**, nullable (the
   interview a retake retook; null for first attempts),
   `current_question_position` int nullable, `created_at`, `finished_at`.
@@ -238,6 +241,12 @@ What actually exists, updated as it changes.
   `judge_model="skipped"`) with no LLM call; skipping only a probe after
   a real answer still goes to the real judge. Floor scores feed skill
   tags — skipping isn't free, but it's labeled as what it was.
+- `POST /api/interviews/{id}/share` → 200 `{share_token}` (idempotent for
+  completed owned interviews; 409 if not `complete`, 404 if not owned).
+  `DELETE /api/interviews/{id}/share` → 204 (revokes the token).
+  `GET /api/shared/{share_token}` → public (no auth), 200 anonymous report
+  omitting `id`, `previous_attempt`, `share_token`, and `profile.resume_claims`;
+  404 if missing, revoked, or deleted.
 - `GET /api/interviews/{id}/report` → full report with answer keys; 409
   until `complete`. Includes a `verdict` (`pass`|`borderline`|`no` +
   headline + grounded rationale + `bar`/`overall`) synthesized

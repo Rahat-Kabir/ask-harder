@@ -646,6 +646,16 @@ medium — see [eval_results.md](eval_results.md).
   `IntakePage.tsx` disables creation with a `/sample` link when capped. 2 new API
   tests; frontend lint/build + 156 backend tests + 92 mock evals verified.
 
+- 2026-12-26 — Shareable anonymous public report links (`/r/:token`): added
+  nullable unique `interviews.share_token` (migration `04da4f18840d`),
+  `POST /api/interviews/{id}/share` (idempotent for completed owned interviews),
+  `DELETE /api/interviews/{id}/share` (revoke; soft-delete also clears the
+  token), and unauthenticated `GET /api/shared/{share_token}` omitting private
+  IDs, `previous_attempt`, and `profile.resume_claims`. Added `ShareReport`
+  controls (create/copy/preview/revoke) on `ReportPage.tsx` and public
+  `SharedReportPage.tsx` reusing `ReportSections.tsx`. 2 new API tests;
+  167 backend tests + 92 evals + ruff + frontend lint/build verified.
+
 ## Known limitations
 
 - FastAPI TestClient emits a Starlette deprecation warning about `httpx2`;

@@ -115,6 +115,11 @@ class Interview(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # unguessable token for an opt-in anonymous public report link (/r/<token>);
+    # null while private, revoked, or deleted
+    share_token: Mapped[str | None] = mapped_column(
+        String(64), unique=True, nullable=True
+    )
 
 
 class Question(Base):

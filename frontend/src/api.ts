@@ -149,7 +149,15 @@ export type Report = {
   questions: ReportQuestion[]
   // null unless this is a retake of a still-visible, completed interview
   previous_attempt: PreviousAttempt | null
+  // null unless the owner opted into a public share link
+  share_token: string | null
 }
+
+// Anonymous public report returned by GET /api/shared/:token (no private IDs)
+export type SharedReport = Omit<
+  Report,
+  'id' | 'previous_attempt' | 'share_token'
+>
 
 export type InterviewSummary = {
   id: string
@@ -368,6 +376,17 @@ export const api = {
     request<InterviewState>(`/api/interviews/${id}/finish`, { method: 'POST' }),
 
   getReport: (id: string) => request<Report>(`/api/interviews/${id}/report`),
+
+  shareReport: (id: string) =>
+    request<{ share_token: string }>(`/api/interviews/${id}/share`, {
+      method: 'POST',
+    }),
+
+  revokeReportShare: (id: string) =>
+    request<void>(`/api/interviews/${id}/share`, { method: 'DELETE' }),
+
+  getSharedReport: (shareToken: string) =>
+    request<SharedReport>(`/api/shared/${encodeURIComponent(shareToken)}`),
 
   // soft delete: hidden everywhere, skill averages recomputed server-side
   deleteInterview: (id: string) =>

@@ -38,6 +38,128 @@ function weakestArea(
   return { tag: weakest.tags[0], score: overallOf(weakest.evaluation.scores) }
 }
 
+function ShareReport({
+  interviewId,
+  initialShareToken,
+}: {
+  interviewId: string
+  initialShareToken: string | null
+}) {
+  const [shareToken, setShareToken] = useState<string | null>(initialShareToken)
+  const [working, setWorking] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [shareError, setShareError] = useState<string | null>(null)
+
+  const shareUrl = shareToken
+    ? `${window.location.origin}/r/${shareToken}`
+    : null
+
+  async function copyShareUrl(urlToCopy: string) {
+    try {
+      await navigator.clipboard.writeText(urlToCopy)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2000)
+    } catch {
+      // clipboard API can fail on unfocused tabs; the URL input stays selectable
+      setCopied(false)
+    }
+  }
+
+  async function enableShareLink() {
+    setWorking(true)
+    setShareError(null)
+    try {
+      const response = await api.shareReport(interviewId)
+      setShareToken(response.share_token)
+      const createdUrl = `${window.location.origin}/r/${response.share_token}`
+      await copyShareUrl(createdUrl)
+    } catch (error) {
+      setShareError(
+        error instanceof ApiError
+          ? error.message
+          : 'Could not create share link',
+      )
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  async function revokeShareLink() {
+    setWorking(true)
+    setShareError(null)
+    try {
+      await api.revokeReportShare(interviewId)
+      setShareToken(null)
+      setCopied(false)
+    } catch (error) {
+      setShareError(
+        error instanceof ApiError
+          ? error.message
+          : 'Could not revoke share link',
+      )
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  return (
+    <section className="report-question share-report">
+      <h2>Share this report</h2>
+      <p className="share-report-note">
+        Creates an anonymous, read-only link anyone can view without logging in.
+        Your email and resume highlights are never included.
+      </p>
+      {shareError && <p className="error">{shareError}</p>}
+      {shareUrl ? (
+        <div className="share-report-active">
+          <div className="share-report-url-row">
+            <input
+              type="text"
+              className="share-report-url"
+              aria-label="Shareable report link"
+              value={shareUrl}
+              readOnly
+              onFocus={(event) => event.currentTarget.select()}
+            />
+            <button
+              type="button"
+              className="primary-button"
+              onClick={() => void copyShareUrl(shareUrl)}
+              disabled={working}
+            >
+              {copied ? 'Copied' : 'Copy link'}
+            </button>
+          </div>
+          <div className="report-actions">
+            <Link to={`/r/${shareToken}`} className="secondary-button">
+              Preview public link
+            </Link>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={revokeShareLink}
+              disabled={working}
+            >
+              {working ? 'Revoking…' : 'Revoke link'}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="report-actions">
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={enableShareLink}
+            disabled={working}
+          >
+            {working ? 'Creating link…' : 'Create public share link'}
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}
+
 function DeleteInterview({ id }: { id: string }) {
   const navigate = useNavigate()
   const [confirming, setConfirming] = useState(false)
@@ -320,6 +442,12 @@ export function ReportPage() {
           </div>
         </section>
       )}
+
+      <ShareReport
+        key={report.id}
+        interviewId={report.id}
+        initialShareToken={report.share_token}
+      />
 
       {retakeError && <p className="error">{retakeError}</p>}
       <div className="report-actions">

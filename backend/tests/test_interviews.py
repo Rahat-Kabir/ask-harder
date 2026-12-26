@@ -893,3 +893,101 @@ async def test_delete_me_cascades_interviews(client):
 
     # recreate user so the truncate-after-test cleanup still has a valid session
     await _register(client)
+
+
+async def _complete_screen_interview(client, *, resume_text: str | None = None) -> str:
+    payload: dict[str, str] = {"jd_text": JD, "session_type": "screen"}
+    if resume_text is not None:
+        payload["resume_text"] = resume_text
+    created = await client.post("/api/interviews", json=payload)
+    assert created.status_code == 201
+    interview_id = created.json()["id"]
+
+    start = await client.post(f"/api/interviews/{interview_id}/start")
+    assert start.status_code == 200
+    for _ in range(3):
+        await _answer_through_question(client, interview_id)
+    finished = await client.post(f"/api/interviews/{interview_id}/finish")
+    assert finished.status_code == 200
+    assert finished.json()["status"] == "complete"
+    return interview_id
+
+
+async def test_share_report_lifecycle_and_privacy(client):
+    await _register(client)
+
+    # unfinished interview cannot be shared
+    unfinished_id = await _create_interview(client, session_type="screen")
+    premature_share = await client.post(f"/api/interviews/{unfinished_id}/share")
+    assert premature_share.status_code == 409
+
+    # completed interview with resume highlights can be shared
+    completed_id = await _complete_screen_interview(
+        client, resume_text="Led payments migration at SecretCorp."
+    )
+    first_share = await client.post(f"/api/interviews/{completed_id}/share")
+    assert first_share.status_code == 200
+    share_token = first_share.json()["share_token"]
+    assert len(share_token) >= 24
+
+    # idempotent: sharing again keeps the same active token
+    second_share = await client.post(f"/api/interviews/{completed_id}/share")
+    assert second_share.status_code == 200
+    assert second_share.json()["share_token"] == share_token
+
+    # owner's report surfaces the active token
+    owner_report = await client.get(f"/api/interviews/{completed_id}/report")
+    assert owner_report.status_code == 200
+    assert owner_report.json()["share_token"] == share_token
+
+    # another user cannot share or revoke someone else's interview
+    await client.post("/api/auth/logout")
+    await _register(client, OTHER_CREDENTIALS)
+    other_share = await client.post(f"/api/interviews/{completed_id}/share")
+    assert other_share.status_code == 404
+    other_revoke = await client.delete(f"/api/interviews/{completed_id}/share")
+    assert other_revoke.status_code == 404
+
+    # anonymous visitor can read the shared report without PII or resume claims
+    await client.post("/api/auth/logout")
+    public_response = await client.get(f"/api/shared/{share_token}")
+    assert public_response.status_code == 200
+    public_body = public_response.json()
+    assert public_body["status"] == "complete"
+    assert len(public_body["questions"]) == 3
+    assert "id" not in public_body
+    assert "share_token" not in public_body
+    assert "previous_attempt" not in public_body
+    assert public_body["profile"]["resume_claims"] == []
+
+    # unknown token returns 404
+    missing_response = await client.get("/api/shared/nonexistent-token-value")
+    assert missing_response.status_code == 404
+
+    # owner revokes the share link — public URL immediately stops resolving
+    login = await client.post("/api/auth/login", json=CREDENTIALS)
+    assert login.status_code == 200
+    revoke = await client.delete(f"/api/interviews/{completed_id}/share")
+    assert revoke.status_code == 204
+    revoked_report = await client.get(f"/api/interviews/{completed_id}/report")
+    assert revoked_report.json()["share_token"] is None
+
+    await client.post("/api/auth/logout")
+    after_revoke = await client.get(f"/api/shared/{share_token}")
+    assert after_revoke.status_code == 404
+
+
+async def test_deleting_shared_interview_invalidates_public_link(client):
+    await _register(client)
+    interview_id = await _complete_screen_interview(client)
+
+    shared = await client.post(f"/api/interviews/{interview_id}/share")
+    assert shared.status_code == 200
+    share_token = shared.json()["share_token"]
+
+    deleted = await client.delete(f"/api/interviews/{interview_id}")
+    assert deleted.status_code == 204
+
+    await client.post("/api/auth/logout")
+    public_response = await client.get(f"/api/shared/{share_token}")
+    assert public_response.status_code == 404

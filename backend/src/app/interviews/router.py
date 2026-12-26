@@ -16,6 +16,8 @@ from app.interviews.schemas import (
     InterviewStateOut,
     QuotaOut,
     ReportOut,
+    SharedReportOut,
+    ShareReportOut,
 )
 from app.interviews.service import (
     InterviewNotFound,
@@ -283,5 +285,49 @@ async def get_report(
         return await _service.get_report(db, interview_id, user)
     except InterviewNotFound:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Interview not found") from None
+    except InvalidTransition as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, error.detail) from error
+
+
+@router.post("/interviews/{interview_id}/share", response_model=ShareReportOut)
+async def share_report(
+    interview_id: UUID,
+    db: DbSession,
+    user: CurrentUser,
+) -> ShareReportOut:
+    try:
+        return await _service.create_share_link(db, interview_id, user)
+    except InterviewNotFound:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Interview not found") from None
+    except InvalidTransition as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, error.detail) from error
+
+
+@router.delete(
+    "/interviews/{interview_id}/share",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def revoke_shared_report(
+    interview_id: UUID,
+    db: DbSession,
+    user: CurrentUser,
+) -> None:
+    try:
+        await _service.revoke_share_link(db, interview_id, user)
+    except InterviewNotFound:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Interview not found") from None
+
+
+@router.get("/shared/{share_token}", response_model=SharedReportOut)
+async def get_shared_report(
+    share_token: str,
+    db: DbSession,
+) -> SharedReportOut:
+    try:
+        return await _service.get_shared_report(db, share_token)
+    except InterviewNotFound:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "Shared report not found"
+        ) from None
     except InvalidTransition as error:
         raise HTTPException(status.HTTP_409_CONFLICT, error.detail) from error

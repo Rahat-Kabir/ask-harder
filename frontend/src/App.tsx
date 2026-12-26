@@ -17,6 +17,7 @@ import { MethodologyPage } from './MethodologyPage'
 import { ProfilePage } from './ProfilePage'
 import { ReportPage } from './ReportPage'
 import { SampleReportPage } from './SampleReportPage'
+import { SharedReportPage } from './SharedReportPage'
 import { LoadingState } from './LoadingState'
 import { SkillDetailPage } from './SkillDetailPage'
 import { SkillsPage } from './SkillsPage'
@@ -37,6 +38,7 @@ function titleForPath(pathname: string): string {
     '/sample': 'Sample report · ask-harder',
   }
   if (exact[pathname]) return exact[pathname]
+  if (pathname.startsWith('/r/')) return 'Shared report · ask-harder'
   if (pathname.endsWith('/report')) return 'Report · ask-harder'
   if (pathname.startsWith('/skills/')) return 'Skill · ask-harder'
   if (pathname.startsWith('/interviews/')) return 'Interview · ask-harder'
@@ -73,9 +75,10 @@ export default function App() {
     <BrowserRouter>
       <TitleSync />
       <Routes>
-        {/* public — the eval results and sample report need no account */}
+        {/* public — the eval results, sample report, and shared reports need no account */}
         <Route path="methodology" element={<MethodologyPage />} />
         <Route path="sample" element={<SampleReportPage />} />
+        <Route path="r/:token" element={<SharedReportPage />} />
         {auth === 'anonymous' ? (
           <Route
             path="*"

@@ -358,4 +358,5 @@ export const SAMPLE_REPORT: Report = {
     },
   ],
   previous_attempt: null,
+  share_token: null,
 }

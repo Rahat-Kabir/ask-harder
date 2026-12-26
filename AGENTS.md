@@ -87,7 +87,7 @@ CLAUDE.md.
 
 | File | ~Lines | Purpose |
 |---|---|---|
-| `backend/src/app/interviews/service.py` | 1170 | Orchestration core: lifecycle, DB, LLM calls, background judging |
+| `backend/src/app/interviews/service.py` | 1325 | Orchestration core: lifecycle, DB, LLM calls, background judging, share links |
 | `backend/src/app/interviews/state_machine.py` | 65 | Flow rules, probe cap (2), transition guards |
 | `backend/src/app/interviews/verdict.py` | 250 | Deterministic verdict and recovery priorities, seniority-banded |
 | `backend/src/app/schemas.py` | 115 | Typed LLM I/O contracts (Profile, Plan, Evaluation, …) |
@@ -102,8 +102,9 @@ CLAUDE.md.
 | `frontend/src/api.ts` | 335 | Typed fetch wrapper for `/api/*` |
 | `frontend/src/InterviewPage.tsx` | 565 | SSE chat, answer/skip/finish, judging poll |
 | `frontend/src/useInterviewVoice.ts` | 125 | Browser dictation and optional question playback |
-| `frontend/src/ReportPage.tsx` | 350 | Authenticated report shell, retake comparison, drill/delete actions |
+| `frontend/src/ReportPage.tsx` | 475 | Authenticated report shell, retake comparison, share/drill/delete actions |
 | `frontend/src/ReportSections.tsx` | 360 | Shared report display sections (verdict, scorecard, recovery plan, rubric checklist) |
+| `frontend/src/SharedReportPage.tsx` | 120 | Public `/r/:token` anonymous read-only shared report (no auth) |
 | `frontend/src/SampleReportPage.tsx` + `sampleReport.ts` | 75+360 | Public `/sample` failing report (no auth, static data) |
 | `frontend/src/scoring.ts` | 60 | 1–5 → /100 mapping, bands, labels — mirrors backend scaling |
 

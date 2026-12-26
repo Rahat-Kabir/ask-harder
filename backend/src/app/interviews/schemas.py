@@ -155,6 +155,23 @@ class PreviousAttemptOut(BaseModel):
     skill_changes: list[SkillScoreChangeOut]
 
 
+class ShareReportOut(BaseModel):
+    share_token: str
+
+
+class SharedReportOut(BaseModel):
+    # anonymous, read-only snapshot of a completed report — omits user/interview
+    # identifiers, previous_attempt links, and profile.resume_claims
+    status: Literal["complete"]
+    profile: Profile | None
+    practice_tag: str | None
+    session_type: SessionType
+    finished_at: datetime
+    verdict: VerdictOut
+    practice_priorities: list[PracticePriorityOut]
+    questions: list[ReportQuestionOut]
+
+
 class ReportOut(BaseModel):
     id: uuid.UUID
     status: Literal["complete"]
@@ -168,3 +185,5 @@ class ReportOut(BaseModel):
     questions: list[ReportQuestionOut]
     # null unless this interview is a retake of a still-visible, completed one
     previous_attempt: PreviousAttemptOut | None = None
+    # null unless the owner opted into a public share link
+    share_token: str | None = None

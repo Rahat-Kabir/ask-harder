@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -25,12 +26,16 @@ from app.interviews.schemas import (
     InterviewListOut,
     InterviewStateOut,
     InterviewSummaryOut,
+    PracticePriorityOut,
     PreviousAttemptOut,
     QuotaOut,
     ReportOut,
     ReportQuestionOut,
+    SharedReportOut,
+    ShareReportOut,
     SkillScoreChangeOut,
     TurnOut,
+    VerdictOut,
 )
 from app.interviews.state_machine import (
     MAX_PROBES_PER_QUESTION,
@@ -350,6 +355,7 @@ class InterviewService:
         affected_tags = [tag for (tags,) in judged_tag_rows for tag in tags]
 
         interview.deleted_at = datetime.now(UTC)
+        interview.share_token = None
         await db.flush()  # recompute below must see this interview as deleted
         await recompute_skill_scores(db, user.id, affected_tags)
         await db.commit()
@@ -696,6 +702,78 @@ class InterviewService:
         )
         self.events.close(interview.id)
 
+    async def create_share_link(
+        self,
+        db: AsyncSession,
+        interview_id: uuid.UUID,
+        user: User,
+    ) -> ShareReportOut:
+        """Enable a public anonymous share link for a completed interview.
+        Idempotent so clicking Share twice never invalidates an active link."""
+        interview = await self._load_owned_interview(db, interview_id, user)
+        if interview.status != InterviewStatus.complete:
+            raise InvalidTransition("Only completed interviews can be shared")
+        if interview.share_token is None:
+            interview.share_token = secrets.token_urlsafe(24)
+            await db.commit()
+        return ShareReportOut(share_token=interview.share_token)
+
+    async def revoke_share_link(
+        self,
+        db: AsyncSession,
+        interview_id: uuid.UUID,
+        user: User,
+    ) -> None:
+        """Disable the public share link for an owned interview."""
+        interview = await self._load_owned_interview(db, interview_id, user)
+        if interview.share_token is not None:
+            interview.share_token = None
+            await db.commit()
+
+    async def get_shared_report(
+        self,
+        db: AsyncSession,
+        share_token: str,
+    ) -> SharedReportOut:
+        """Load an anonymous public report by its share token."""
+        result = await db.execute(
+            select(Interview).where(
+                Interview.share_token == share_token,
+                Interview.deleted_at.is_(None),
+                Interview.status == InterviewStatus.complete,
+            )
+        )
+        interview = result.scalar_one_or_none()
+        if interview is None:
+            raise InterviewNotFound()
+
+        (
+            profile,
+            verdict,
+            practice_priorities,
+            report_questions,
+            _question_results,
+        ) = await self._assemble_report_sections(db, interview)
+        assert interview.finished_at is not None
+
+        # strip personal resume claims before exposing a report publicly
+        public_profile = (
+            profile.model_copy(update={"resume_claims": []})
+            if profile is not None
+            else None
+        )
+
+        return SharedReportOut(
+            status="complete",
+            profile=public_profile,
+            practice_tag=interview.practice_tag,
+            session_type=interview.session_type,
+            finished_at=interview.finished_at,
+            verdict=verdict,
+            practice_priorities=practice_priorities,
+            questions=report_questions,
+        )
+
     async def get_report(
         self,
         db: AsyncSession,
@@ -706,6 +784,44 @@ class InterviewService:
         if interview.status != InterviewStatus.complete:
             raise InvalidTransition("Report is not ready yet")
 
+        (
+            profile,
+            verdict,
+            practice_priorities,
+            report_questions,
+            question_results,
+        ) = await self._assemble_report_sections(db, interview)
+        assert interview.finished_at is not None
+
+        previous_attempt = await self._build_previous_attempt(
+            db, interview, question_results
+        )
+
+        return ReportOut(
+            id=interview.id,
+            status="complete",
+            profile=profile,
+            practice_tag=interview.practice_tag,
+            session_type=interview.session_type,
+            finished_at=interview.finished_at,
+            verdict=verdict,
+            practice_priorities=practice_priorities,
+            questions=report_questions,
+            previous_attempt=previous_attempt,
+            share_token=interview.share_token,
+        )
+
+    async def _assemble_report_sections(
+        self,
+        db: AsyncSession,
+        interview: Interview,
+    ) -> tuple[
+        Profile | None,
+        VerdictOut,
+        list[PracticePriorityOut],
+        list[ReportQuestionOut],
+        list[QuestionResult],
+    ]:
         # practice drills have no profile; JD interviews must have one
         if interview.finished_at is None or (
             interview.profile_json is None and interview.practice_tag is None
@@ -773,21 +889,12 @@ class InterviewService:
             decision=verdict.decision,
             results=question_results,
         )
-        previous_attempt = await self._build_previous_attempt(
-            db, interview, question_results
-        )
-
-        return ReportOut(
-            id=interview.id,
-            status="complete",
-            profile=profile,
-            practice_tag=interview.practice_tag,
-            session_type=interview.session_type,
-            finished_at=interview.finished_at,
-            verdict=verdict,
-            practice_priorities=practice_priorities,
-            questions=report_questions,
-            previous_attempt=previous_attempt,
+        return (
+            profile,
+            verdict,
+            practice_priorities,
+            report_questions,
+            question_results,
         )
 
     async def _build_previous_attempt(

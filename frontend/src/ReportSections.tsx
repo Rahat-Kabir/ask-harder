@@ -178,7 +178,11 @@ export function RecoveryPlan({
   )
 }
 
-export function ReportHeader({ report }: { report: Report }) {
+export function ReportHeader({
+  report,
+}: {
+  report: Pick<Report, 'practice_tag' | 'profile' | 'session_type'>
+}) {
   return (
     <div className="report-header">
       <h1>Interview report</h1>
