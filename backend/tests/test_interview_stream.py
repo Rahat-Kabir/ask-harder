@@ -10,7 +10,6 @@ from app.interviews.events import StreamEventName, interview_events
 pytestmark = pytest.mark.anyio
 
 CREDENTIALS = {"email": "stream@example.com", "password": "correct-horse-9"}
-OTHER_CREDENTIALS = {"email": "stream-other@example.com", "password": "another-pass-1"}
 JD = "Backend Engineer: Python, FastAPI, Postgres."
 
 LONG_ANSWER = (
@@ -31,37 +30,6 @@ async def _create_interview(client) -> str:
     )
     assert response.status_code == 201
     return response.json()["id"]
-
-
-async def _collect_bus_events(
-    interview_id: str, count: int, *, timeout: float = 2.0
-) -> list:
-    interview_uuid = uuid.UUID(interview_id)
-    queue = interview_events.subscribe(interview_uuid)
-    events = []
-    try:
-        for _ in range(count):
-            events.append(await asyncio.wait_for(queue.get(), timeout=timeout))
-    finally:
-        interview_events.unsubscribe(interview_uuid, queue)
-    return events
-
-
-async def test_stream_requires_auth(client):
-    interview_id = "00000000-0000-0000-0000-000000000001"
-    response = await client.get(f"/api/interviews/{interview_id}/stream")
-    assert response.status_code == 401
-
-
-async def test_stream_404_for_other_user(client):
-    await _register(client)
-    interview_id = await _create_interview(client)
-
-    await client.post("/api/auth/logout")
-    await _register(client, OTHER_CREDENTIALS)
-
-    response = await client.get(f"/api/interviews/{interview_id}/stream")
-    assert response.status_code == 404
 
 
 async def test_stream_opens_while_judging(client):

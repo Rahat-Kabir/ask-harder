@@ -10,6 +10,7 @@ import logging
 import os
 from pathlib import Path
 
+from argon2 import PasswordHasher
 from dotenv import dotenv_values
 from sqlalchemy.engine import make_url
 
@@ -32,8 +33,8 @@ from httpx import ASGITransport, AsyncClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
 from alembic import command  # noqa: E402
+from app.auth import security as auth_security  # noqa: E402
 from app.auth.rate_limit import clear_all as clear_rate_limits  # noqa: E402
-from app.db.base import Base  # noqa: E402
 from app.db.session import engine  # noqa: E402
 from app.interviews.events import interview_events  # noqa: E402
 from app.main import app  # noqa: E402
@@ -42,6 +43,21 @@ from app.main import app  # noqa: E402
 @pytest.fixture(scope="session")
 def anyio_backend() -> str:
     return "asyncio"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def use_fast_test_password_hasher() -> None:
+    """Use real Argon2id with minimal cost in tests (~2ms vs ~146ms per hash)."""
+    original_hasher = auth_security._hasher
+    auth_security._hasher = PasswordHasher(
+        time_cost=1,
+        memory_cost=8192,
+        parallelism=1,
+    )
+    try:
+        yield
+    finally:
+        auth_security._hasher = original_hasher
 
 
 async def _ensure_test_database() -> None:
@@ -58,6 +74,11 @@ async def _ensure_test_database() -> None:
         )
         if not exists:
             await conn.execute(f'create database "{TEST_DB_NAME}"')
+        # Disposable test DB does not need WAL disk fsync on every commit;
+        # avoids multi-second WSL2/Docker virtual-disk stalls per test.
+        await conn.execute(
+            f'alter database "{TEST_DB_NAME}" set synchronous_commit = off'
+        )
     finally:
         await conn.close()
 
@@ -101,15 +122,23 @@ def judging_logs(caplog, monkeypatch):
 
 
 @pytest.fixture()
+async def http_client():
+    """Lightweight ASGI client for routes that never touch Postgres."""
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as async_client:
+        yield async_client
+
+
+@pytest.fixture()
 async def client():
     transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as c:
-        yield c
+    async with AsyncClient(transport=transport, base_url="http://test") as async_client:
+        yield async_client
 
-    # wipe data so tests stay independent; CASCADE clears dependent rows
-    table_names = ", ".join(t.name for t in reversed(Base.metadata.sorted_tables))
+    # Every table cascades from users via ON DELETE CASCADE; DELETE avoids
+    # TRUNCATE's ACCESS EXCLUSIVE locks and relfilenode disk allocations.
     async with engine.begin() as conn:
-        await conn.execute(text(f"TRUNCATE {table_names} CASCADE"))
+        await conn.execute(text("DELETE FROM users"))
     # anyio gives every test a fresh event loop; pooled asyncpg connections
     # are bound to the old loop and would break the next test
     await engine.dispose()

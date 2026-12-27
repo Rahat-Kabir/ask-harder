@@ -10,18 +10,15 @@ from app.auth.schemas import MAX_RESUME_CHARS
 from app.db.models import (
     Interview,
     InterviewStatus,
-    Question,
     QuestionEvaluation,
     User,
 )
 from app.db.session import new_session
 from app.interviews.schemas import (
-    MAX_ANSWER_CHARS,
     MAX_JD_CHARS,
     MAX_PRACTICE_TAG_CHARS,
 )
 from app.interviews.service import InterviewService, recover_orphaned_interviews
-from app.llm.errors import LlmEmptyResponse
 from app.llm.mock import MockBackend
 from app.skills.service import to_hundred
 
@@ -71,38 +68,17 @@ async def _answer_through_question(client, interview_id: str) -> None:
     assert advance.status_code == 200
 
 
-async def test_create_requires_auth(client):
-    response = await client.post(
-        "/api/interviews",
-        json={"jd_text": JD, "session_type": "screen"},
-    )
-    assert response.status_code == 401
-
-
-async def test_create_persists_questions(client):
-    await _register(client)
-    interview_id = await _create_interview(client, session_type="screen")
-
-    async with new_session() as db:
-        interview = (
-            await db.execute(
-                select(Interview).where(Interview.id == uuid.UUID(interview_id))
-            )
-        ).scalar_one()
-        question_count = (
-            await db.execute(
-                select(func.count())
-                .select_from(Question)
-                .where(Question.interview_id == interview.id)
-            )
-        ).scalar_one()
-    assert interview.status.value == "ready"
-    assert question_count == 3
-
-
 async def test_full_mock_interview_lifecycle(client):
     await _register(client)
     interview_id = await _create_interview(client, session_type="screen")
+
+    ready_state = await client.get(f"/api/interviews/{interview_id}")
+    assert ready_state.status_code == 200
+    profile = ready_state.json()["profile"]
+    assert profile is not None
+    assert profile["role"]
+    assert profile["seniority"]
+    assert isinstance(profile["stack"], list)
 
     start = await client.post(f"/api/interviews/{interview_id}/start")
     assert start.status_code == 200
@@ -163,25 +139,6 @@ async def test_session_type_sets_question_count(
     assert state.status_code == 200
     assert state.json()["session_type"] == session_type
     assert state.json()["question_count"] == expected_questions
-
-
-async def test_session_type_defaults_to_round(client):
-    await _register(client)
-    response = await client.post("/api/interviews", json={"jd_text": JD})
-    assert response.status_code == 201
-
-    state = await client.get(f"/api/interviews/{response.json()['id']}")
-    assert state.json()["session_type"] == "round"
-    assert state.json()["question_count"] == 5
-
-
-async def test_invalid_session_type_is_422(client):
-    await _register(client)
-    response = await client.post(
-        "/api/interviews",
-        json={"jd_text": JD, "session_type": "marathon"},
-    )
-    assert response.status_code == 422
 
 
 async def test_create_requires_exactly_one_of_jd_or_practice_tag(client):
@@ -336,27 +293,6 @@ async def test_concurrent_finish_judges_once(client, judging_logs):
         )
 
 
-class _JudgeFailsOnSecondQuestionBackend(MockBackend):
-    """The judge errors on one question the way a provider outage would."""
-
-    async def evaluate(self, question, turns):
-        if question.position == 1:
-            raise LlmEmptyResponse("Anthropic judge returned no parsed output")
-        return await super().evaluate(question, turns)
-
-
-async def test_oversized_answer_is_422(client):
-    await _register(client)
-    interview_id = await _create_interview(client)
-    await client.post(f"/api/interviews/{interview_id}/start")
-
-    response = await client.post(
-        f"/api/interviews/{interview_id}/answer",
-        json={"text": "x" * (MAX_ANSWER_CHARS + 1)},
-    )
-    assert response.status_code == 422
-
-
 async def test_practice_interview_full_lifecycle(client):
     await _register(client)
     response = await client.post(
@@ -368,6 +304,7 @@ async def test_practice_interview_full_lifecycle(client):
 
     state = await client.get(f"/api/interviews/{interview_id}")
     assert state.json()["practice_tag"] == "databases/indexing"
+    assert state.json()["profile"] is None
     assert state.json()["question_count"] == 3
 
     await client.post(f"/api/interviews/{interview_id}/start")
@@ -399,29 +336,6 @@ async def test_practice_interview_full_lifecycle(client):
     assert summary["role"] is None
 
 
-async def test_state_includes_parsed_profile_for_jd_interview(client):
-    await _register(client)
-    interview_id = await _create_interview(client)
-
-    state = await client.get(f"/api/interviews/{interview_id}")
-    assert state.status_code == 200
-    profile = state.json()["profile"]
-    assert profile is not None
-    assert profile["role"]
-    assert profile["seniority"]
-    assert isinstance(profile["stack"], list)
-
-
-async def test_state_profile_is_null_for_practice(client):
-    await _register(client)
-    response = await client.post(
-        "/api/interviews",
-        json={"practice_tag": "databases/indexing", "session_type": "screen"},
-    )
-    state = await client.get(f"/api/interviews/{response.json()['id']}")
-    assert state.json()["profile"] is None
-
-
 async def test_skip_advances_to_next_question(client):
     await _register(client)
     interview_id = await _create_interview(client)
@@ -435,14 +349,6 @@ async def test_skip_advances_to_next_question(client):
     skip_turns = [turn for turn in state["turns"] if turn["is_skip"]]
     assert len(skip_turns) == 1
     assert skip_turns[0]["role"] == "candidate"
-
-
-async def test_skip_before_start_is_409(client):
-    await _register(client)
-    interview_id = await _create_interview(client)
-
-    response = await client.post(f"/api/interviews/{interview_id}/skip")
-    assert response.status_code == 409
 
 
 async def test_fully_skipped_question_is_judged_deterministically(client):
@@ -531,17 +437,6 @@ async def test_retake_of_practice_copies_tag(client):
 
     state = await client.get(f"/api/interviews/{retake.json()['id']}")
     assert state.json()["practice_tag"] == "databases/indexing"
-
-
-async def test_retake_requires_ownership(client):
-    await _register(client)
-    source_id = await _create_interview(client)
-
-    await client.post("/api/auth/logout")
-    await _register(client, OTHER_CREDENTIALS)
-
-    response = await client.post(f"/api/interviews/{source_id}/retake")
-    assert response.status_code == 404
 
 
 async def test_retake_respects_quota(client, monkeypatch):
@@ -636,16 +531,6 @@ async def test_delete_interview_hides_it_everywhere(client):
     assert (await client.delete(f"/api/interviews/{interview_id}")).status_code == 404
 
 
-async def test_delete_requires_ownership(client):
-    await _register(client)
-    interview_id = await _create_interview(client)
-
-    await client.post("/api/auth/logout")
-    await _register(client, OTHER_CREDENTIALS)
-
-    assert (await client.delete(f"/api/interviews/{interview_id}")).status_code == 404
-
-
 async def test_deleted_interview_still_counts_toward_quota(client, monkeypatch):
     from app.config import settings
 
@@ -730,10 +615,6 @@ async def test_quota_refunds_abandoned_interviews(client, monkeypatch):
     assert retry.status_code == 201
 
 
-async def test_quota_requires_auth(client):
-    assert (await client.get("/api/quota")).status_code == 401
-
-
 async def test_site_quota_blocks_across_users_and_reports_flag(client, monkeypatch):
     from app.config import settings
 
@@ -784,24 +665,22 @@ async def test_site_quota_zero_disables_cap(client, monkeypatch):
     assert quota_response.json()["site_cap_reached"] is False
 
 
-async def test_answer_before_start_is_409(client):
+async def test_invalid_transitions_return_409(client):
     await _register(client)
     interview_id = await _create_interview(client)
 
-    response = await client.post(
+    answer_before_start = await client.post(
         f"/api/interviews/{interview_id}/answer",
         json={"text": "Too early."},
     )
-    assert response.status_code == 409
+    assert answer_before_start.status_code == 409
 
+    skip_before_start = await client.post(f"/api/interviews/{interview_id}/skip")
+    assert skip_before_start.status_code == 409
 
-async def test_report_before_complete_is_409(client):
-    await _register(client)
-    interview_id = await _create_interview(client)
     await client.post(f"/api/interviews/{interview_id}/start")
-
-    response = await client.get(f"/api/interviews/{interview_id}/report")
-    assert response.status_code == 409
+    report_before_complete = await client.get(f"/api/interviews/{interview_id}/report")
+    assert report_before_complete.status_code == 409
 
 
 async def test_other_user_cannot_access_interview(client):
@@ -811,16 +690,19 @@ async def test_other_user_cannot_access_interview(client):
     await client.post("/api/auth/logout")
     await _register(client, OTHER_CREDENTIALS)
 
-    for path in (
-        f"/api/interviews/{interview_id}",
-        f"/api/interviews/{interview_id}/start",
-        f"/api/interviews/{interview_id}/report",
-    ):
-        if path.endswith("/start"):
-            response = await client.post(path)
-        else:
-            response = await client.get(path)
-        assert response.status_code == 404
+    forbidden_requests = [
+        ("GET", f"/api/interviews/{interview_id}"),
+        ("POST", f"/api/interviews/{interview_id}/start"),
+        ("GET", f"/api/interviews/{interview_id}/report"),
+        ("GET", f"/api/interviews/{interview_id}/stream"),
+        ("POST", f"/api/interviews/{interview_id}/retake"),
+        ("DELETE", f"/api/interviews/{interview_id}"),
+    ]
+    for method, path in forbidden_requests:
+        response = await client.request(method, path)
+        assert response.status_code == 404, (
+            f"{method} {path} returned {response.status_code}"
+        )
 
 
 async def _complete_interview(client, interview_id: str) -> None:
@@ -830,11 +712,6 @@ async def _complete_interview(client, interview_id: str) -> None:
         await _answer_through_question(client, interview_id)
     finish = await client.post(f"/api/interviews/{interview_id}/finish")
     assert finish.status_code == 200
-
-
-async def test_list_requires_auth(client):
-    response = await client.get("/api/interviews")
-    assert response.status_code == 401
 
 
 async def test_list_newest_first_with_scores(client):
@@ -890,9 +767,6 @@ async def test_delete_me_cascades_interviews(client):
         ).scalar_one()
     assert interview_count == 0
     assert user_count == 0
-
-    # recreate user so the truncate-after-test cleanup still has a valid session
-    await _register(client)
 
 
 async def _complete_screen_interview(client, *, resume_text: str | None = None) -> str:

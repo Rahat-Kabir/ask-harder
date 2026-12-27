@@ -656,6 +656,18 @@ medium — see [eval_results.md](eval_results.md).
   `SharedReportPage.tsx` reusing `ReportSections.tsx`. 2 new API tests;
   167 backend tests + 92 evals + ruff + frontend lint/build verified.
 
+- 2026-12-26 — Test suite audit, pruning, and CI/local speedup: audited all
+  16 backend test files, deleted 2 low-signal test files (`test_db_models.py`,
+  `test_llm_contracts.py`) and redundant framework/401/duplicate tests,
+  consolidated repeated DB-heavy ownership/transition/auth setups, fixed
+  `test_quote_in_transcript_ignores_case_and_whitespace` (which previously
+  passed identical case/whitespace), and sped up `conftest.py` (fast test
+  Argon2id params, `synchronous_commit = off` on `askharder_test`,
+  `DELETE FROM users` instead of 7-table `TRUNCATE CASCADE`, and `http_client`
+  for non-DB routes) plus CI caching/Postgres healthcheck tuning. Backend
+  suite: 167 → 127 tests, local `pytest tests` **181.04s → ~8.8s** (15/15
+  consecutive runs clean), 92 mock evals pass.
+
 ## Known limitations
 
 - FastAPI TestClient emits a Starlette deprecation warning about `httpx2`;

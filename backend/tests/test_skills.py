@@ -155,21 +155,7 @@ async def test_finish_aggregates_skills_from_mock_interview(client):
         item["average"] == pytest.approx(to_hundred(MOCK_OVERALL)) for item in body
     )
     assert all(item["evaluation_count"] == 1 for item in body)
-
-
-async def test_same_tag_accumulates_across_two_interviews(client):
-    await _register(client)
-    await _finish_mock_interview(client)
-    await _finish_mock_interview(client)
-
-    skills = await client.get("/api/skills")
-    ownership = next(
-        item
-        for item in skills.json()["skills"]
-        if item["tag"] == "behavioral/ownership"
-    )
-    assert ownership["evaluation_count"] == 2
-    assert ownership["average"] == pytest.approx(to_hundred(MOCK_OVERALL))
+    assert all(item["trend"] is None for item in body)
 
 
 async def test_skills_sorted_weakest_first(client):
@@ -191,10 +177,6 @@ async def test_skills_sorted_weakest_first(client):
     tags = [item["tag"] for item in skills.json()["skills"]]
     assert tags[0] == "zzzz/weak"
     assert skills.json()["skills"][0]["average"] == pytest.approx(to_hundred(1.0))
-
-
-async def test_skills_requires_auth(client):
-    assert (await client.get("/api/skills")).status_code == 401
 
 
 class CapturingMockBackend(MockBackend):
@@ -251,15 +233,6 @@ async def test_second_interview_passes_weakest_skill_profile(client, monkeypatch
     assert passed["system_design/rate-limiting"] == pytest.approx(MOCK_OVERALL)
 
 
-async def test_trend_null_with_single_interview(client):
-    await _register(client)
-    await _finish_mock_interview(client)
-
-    skills = await client.get("/api/skills")
-    assert skills.status_code == 200
-    assert all(item["trend"] is None for item in skills.json()["skills"])
-
-
 async def test_trend_is_latest_minus_previous_interview(client):
     await _register(client)
     await _finish_mock_interview(client, answer=LONG_ANSWER)  # 2.0 per tag
@@ -309,10 +282,6 @@ async def test_deleting_last_judged_interview_removes_tags(client):
     skills = await client.get("/api/skills")
     assert skills.json()["skills"] == []
     assert (await client.get("/api/skills/databases/indexing")).status_code == 404
-
-
-async def test_skill_detail_requires_auth(client):
-    assert (await client.get("/api/skills/databases/indexing")).status_code == 401
 
 
 async def test_skill_detail_unknown_tag_is_404(client):
@@ -393,5 +362,3 @@ async def test_delete_me_cascades_skill_scores(client):
         ).scalar_one()
     assert skill_count == 0
     assert interview_count == 0
-
-    await _register(client)

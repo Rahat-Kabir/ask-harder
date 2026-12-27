@@ -25,20 +25,22 @@ test suite, the mock evals, and the frontend lint + type-checked build.
   container as dev, separate database. The dev DB is never touched.
 - `tests/conftest.py` rewrites `DATABASE_URL` **before any app import**
   (env vars beat the `.env` file in pydantic-settings), creates
-  `askharder_test` if missing, and runs `alembic upgrade head` once per
-  session — tests always run against the migrated schema, not `create_all`.
-- After each test the `client` fixture truncates all tables (isolation) and
-  disposes the engine pool (anyio gives each test a fresh event loop;
-  pooled asyncpg connections are bound to the old one).
+  `askharder_test` if missing, sets `synchronous_commit = off` on that
+  disposable test database, uses fast Argon2id parameters in tests, and runs
+  `alembic upgrade head` once per session — tests always run against the
+  migrated schema, not `create_all`.
+- After each DB test, the `client` fixture wipes rows via `DELETE FROM users`
+  (cascading to all child tables) and disposes the engine pool (anyio gives
+  each test a fresh event loop; pooled asyncpg connections are bound to the
+  old one). Non-DB HTTP tests use the lightweight `http_client` fixture.
 - HTTP calls go through httpx `AsyncClient` + `ASGITransport` — the real
   ASGI app, no network, cookies handled like a browser.
 
 ## Layers
 
 - `test_health.py` — app boots, liveness.
-- `test_db_models.py` — schema shape (no DB).
-- `test_auth.py` — full auth flows against the test DB, including the
-  argon2-hash-at-rest check and the `DELETE /me` cascade verified in-DB.
+- `test_auth.py` — full auth flows against the test DB, protected-route 401
+  checks, Argon2 hash-at-rest verification, and `DELETE /me` cascade.
 - `test_interviews.py` — mock interview lifecycle (create → start → answer
   all questions with probe → finish → report), ownership, invalid
   transitions, `DELETE /me` cascades interviews.

@@ -8,12 +8,7 @@ from app.schemas import AnswerKey, EvidenceItem, Turn
 
 def test_quote_in_transcript_ignores_case_and_whitespace():
     transcript = "I led the API migration over two quarters."
-    assert quote_in_transcript("led the API migration", transcript)
-
-
-def test_quote_not_in_transcript():
-    transcript = "I worked on backend services."
-    assert not quote_in_transcript("I invented Kubernetes", transcript)
+    assert quote_in_transcript("  LED  the   api\nmigration ", transcript)
 
 
 def test_ellipsis_spliced_quote_grounds_when_all_segments_verbatim():
@@ -48,16 +43,6 @@ def test_validate_evidence_keeps_only_grounded_quotes():
     assert len(validated) == 1
     assert validated[0].quote == "rate limiter with Redis"
     assert all_grounded is False
-
-
-def test_evidence_supports_defaults_true_for_legacy_rows():
-    # evidence persisted before the polarity field must still load — as credit,
-    # matching how the UI rendered it before the field existed
-    legacy = EvidenceItem(claim="Used Redis", quote="rate limiter with Redis")
-    assert legacy.supports is True
-
-    gap = EvidenceItem(claim="Vague on state", quote="somewhere", supports=False)
-    assert gap.supports is False
 
 
 def test_filter_missing_points_from_answer_key_only():

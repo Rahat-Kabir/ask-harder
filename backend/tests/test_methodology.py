@@ -18,7 +18,7 @@ SAMPLE_RESULTS = {
 
 
 async def test_methodology_is_public_and_serves_artifacts(
-    client, tmp_path, monkeypatch
+    http_client, tmp_path, monkeypatch
 ):
     artifact_dir = tmp_path / "results"
     artifact_dir.mkdir()
@@ -34,7 +34,7 @@ async def test_methodology_is_public_and_serves_artifacts(
     monkeypatch.setattr(methodology, "RESULTS_DIR", artifact_dir)
 
     # no login/cookie — the page must be public
-    response = await client.get("/api/methodology")
+    response = await http_client.get("/api/methodology")
     assert response.status_code == 200
     results = response.json()["results"]
     assert len(results) == 2
@@ -44,16 +44,16 @@ async def test_methodology_is_public_and_serves_artifacts(
     assert results[0]["fixtures"]["q01_project_walkthrough"]["ordering_ok"] is True
 
 
-async def test_methodology_with_no_artifacts(client, tmp_path, monkeypatch):
+async def test_methodology_with_no_artifacts(http_client, tmp_path, monkeypatch):
     monkeypatch.setattr(methodology, "RESULTS_DIR", tmp_path / "missing")
-    response = await client.get("/api/methodology")
+    response = await http_client.get("/api/methodology")
     assert response.status_code == 200
     assert response.json() == {"results": []}
 
 
-async def test_methodology_serves_committed_artifacts(client):
+async def test_methodology_serves_committed_artifacts(http_client):
     # the real results dir must parse against the schema (drift guard)
-    response = await client.get("/api/methodology")
+    response = await http_client.get("/api/methodology")
     assert response.status_code == 200
     for entry in response.json()["results"]:
         assert entry["judge_backend"]

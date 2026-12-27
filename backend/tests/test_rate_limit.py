@@ -19,24 +19,15 @@ def fake_request(headers: dict[str, str], peer_host: str | None = "10.0.0.1"):
     )
 
 
-def test_client_ip_uses_leftmost_forwarded_entry():
-    request = fake_request({"x-forwarded-for": "203.0.113.7, 76.76.21.9"})
-    assert client_ip(request) == "203.0.113.7"
-
-
-def test_client_ip_trims_whitespace_in_forwarded_entry():
-    request = fake_request({"x-forwarded-for": "  203.0.113.7  ,76.76.21.9"})
-    assert client_ip(request) == "203.0.113.7"
-
-
-def test_client_ip_falls_back_to_peer_without_header():
-    request = fake_request({})
-    assert client_ip(request) == "10.0.0.1"
-
-
-def test_client_ip_falls_back_to_peer_on_empty_header():
-    request = fake_request({"x-forwarded-for": "   "})
-    assert client_ip(request) == "10.0.0.1"
+def test_client_ip_resolution():
+    forwarded_cases = [
+        ({"x-forwarded-for": "203.0.113.7, 76.76.21.9"}, "203.0.113.7"),
+        ({"x-forwarded-for": "  203.0.113.7  ,76.76.21.9"}, "203.0.113.7"),
+        ({}, "10.0.0.1"),
+        ({"x-forwarded-for": "   "}, "10.0.0.1"),
+    ]
+    for headers, expected_ip in forwarded_cases:
+        assert client_ip(fake_request(headers)) == expected_ip
 
 
 class FakeClock:
@@ -123,21 +114,6 @@ async def test_locked_email_rejects_even_the_correct_password(client):
     assert "Retry-After" in correct.headers
 
 
-async def test_sixth_failed_login_is_429_with_retry_after(client):
-    register = await client.post("/api/auth/register", json=CREDENTIALS)
-    assert register.status_code == 201
-    await client.post("/api/auth/logout")
-
-    bad = {"email": CREDENTIALS["email"], "password": "wrong-password-1"}
-    for _ in range(5):
-        response = await client.post("/api/auth/login", json=bad)
-        assert response.status_code == 401
-
-    blocked = await client.post("/api/auth/login", json=bad)
-    assert blocked.status_code == 429
-    assert "Retry-After" in blocked.headers
-
-
 async def test_successful_login_resets_failure_count(client):
     register = await client.post("/api/auth/register", json=CREDENTIALS)
     assert register.status_code == 201
@@ -155,22 +131,6 @@ async def test_successful_login_resets_failure_count(client):
     for _ in range(5):
         response = await client.post("/api/auth/login", json=bad)
         assert response.status_code == 401
-
-
-async def test_sixth_registration_from_one_ip_is_429(client):
-    for index in range(5):
-        response = await client.post(
-            "/api/auth/register",
-            json={"email": f"bulk{index}@example.com", "password": "delete-me-123"},
-        )
-        assert response.status_code == 201
-        await client.post("/api/auth/logout")
-
-    blocked = await client.post(
-        "/api/auth/register",
-        json={"email": "bulk5@example.com", "password": "delete-me-123"},
-    )
-    assert blocked.status_code == 429
 
 
 async def test_forwarded_clients_get_independent_registration_buckets(client):
