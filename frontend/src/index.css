@@ -46,8 +46,7 @@ body::after {
 }
 
 h1,
-h2,
-.brand {
+h2 {
   font-family: var(--font-display);
   font-weight: 400;
   letter-spacing: -0.01em;
@@ -218,10 +217,14 @@ summary:focus-visible {
 
 .landing-brand {
   margin: 0 0 1rem;
-  font-family: var(--font-display);
-  font-size: 1.4rem;
-  letter-spacing: -0.01em;
-  color: var(--text);
+  display: flex;
+  align-items: center;
+}
+
+.landing-brand-logo {
+  display: block;
+  height: 28px;
+  width: auto;
 }
 
 .landing-hero h1 {
@@ -633,11 +636,16 @@ form button[type='submit']:disabled {
 }
 
 .brand {
-  font-weight: 400;
-  font-size: 1.15rem;
-  letter-spacing: -0.01em;
+  display: inline-flex;
+  align-items: center;
   color: var(--text);
   text-decoration: none;
+}
+
+.brand-logo {
+  display: block;
+  height: 24px;
+  width: auto;
 }
 
 .page {

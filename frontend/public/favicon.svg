@@ -1,6 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="7" fill="#181b20"/>
-  <text x="50%" y="51%" dy="0.36em" text-anchor="middle"
-        font-family="Georgia, 'Times New Roman', serif" font-size="24"
-        fill="#e8590c">a</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Ask Harder favicon</title>
+  <rect width="256" height="256" rx="56" fill="#121417"/>
+  <g transform="translate(33.28, 30.72) scale(0.74)">
+  <g id="symbol">
+    <path id="legs" fill="#F7F6F2" d="M 66.15 169.00 H 101.35 L 84.47 232.00 H 49.27 Z M 154.65 169.00 H 189.85 L 206.73 232.00 H 171.53 Z"/>
+    <path id="crown" fill="#F7F6F2" d="M 105.00 24.00 H 151.00 L 176.19 118.00 H 140.99 L 128.00 69.53 L 115.01 118.00 H 79.81 Z"/>
+    <rect id="threshold-bar" fill="#E54538" x="49.27" y="142.00" width="157.47" height="28.00"/>
+  </g>
+  </g>
 </svg>

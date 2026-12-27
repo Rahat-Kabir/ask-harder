@@ -122,8 +122,12 @@ export function Layout({
   return (
     <div className="shell">
       <header>
-        <Link to="/" className="brand">
-          ask-harder
+        <Link to="/" className="brand" aria-label="Ask Harder home">
+          <img
+            src="/logo-horizontal-dark.svg"
+            alt="Ask Harder"
+            className="brand-logo"
+          />
         </Link>
         <nav className="header-nav" aria-label="Main">
           <NavLink to="/interviews" end>

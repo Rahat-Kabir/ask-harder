@@ -58,7 +58,13 @@ export function AuthPage({ onAuthed }: { onAuthed: (user: User) => void }) {
     <div className="landing">
       <section className="landing-pitch">
         <header className="landing-hero">
-          <p className="landing-brand">ask-harder</p>
+          <div className="landing-brand">
+            <img
+              src="/logo-horizontal-dark.svg"
+              alt="Ask Harder"
+              className="landing-brand-logo"
+            />
+          </div>
           <h1>The interviewer that actually says no.</h1>
           <p className="landing-sub">
             Paste a job description. Take a mock interview tailored to it. Walk

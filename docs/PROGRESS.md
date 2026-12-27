@@ -668,6 +668,14 @@ medium — see [eval_results.md](eval_results.md).
   suite: 167 → 127 tests, local `pytest tests` **181.04s → ~8.8s** (15/15
   consecutive runs clean), 92 mock evals pass.
 
+- 2026-12-27 — Brand logo & web-icon refresh (**Threshold A**): replaced the
+  placeholder serif `a` favicon and bare text brand headers with the new
+  Threshold A geometric mark and outlined `Ask Harder` horizontal lockup
+  (`frontend/public/logo-horizontal-dark.svg`, tiled `favicon.svg` +
+  `favicon.ico` + PWA PNG icons + `site.webmanifest`, wired in `index.html`,
+  `Layout.tsx`, and `AuthPage.tsx`). Frontend `lint` + `build` and live
+  browser screenshot verified.
+
 ## Known limitations
 
 - FastAPI TestClient emits a Starlette deprecation warning about `httpx2`;
