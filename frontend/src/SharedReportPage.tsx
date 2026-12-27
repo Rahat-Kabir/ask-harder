@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, ApiError, type SharedReport } from './api'
 import { LoadingState } from './LoadingState'
+import { PublicHeader } from './PublicHeader'
 import {
   RecoveryPlan,
   ReportHeader,
@@ -58,73 +59,82 @@ export function SharedReportPage() {
 
   if (errorMessage) {
     return (
-      <main className="page report-page">
-        <section className="report-question">
-          <h1>Report unavailable</h1>
-          <p className="error">{errorMessage}</p>
-          <div className="report-actions">
-            <Link to="/" className="primary-button">
-              Run your own interview →
-            </Link>
-            <Link to="/sample" className="secondary-button">
-              View sample report
-            </Link>
-          </div>
-        </section>
-      </main>
+      <div className="public-shell">
+        <PublicHeader />
+        <main className="page report-page">
+          <section className="report-question">
+            <h1>Report unavailable</h1>
+            <p className="error">{errorMessage}</p>
+            <div className="report-actions">
+              <Link to="/register" className="ts-button">
+                <span>Start your interview</span>
+              </Link>
+              <Link to="/sample" className="secondary-button">
+                Read sample report
+              </Link>
+            </div>
+          </section>
+        </main>
+      </div>
     )
   }
 
   if (!currentLoadState || currentLoadState.status !== 'loaded') {
     return (
-      <main className="page report-page">
-        <LoadingState label="Loading shared report…" />
-      </main>
+      <div className="public-shell">
+        <PublicHeader />
+        <main className="page report-page">
+          <LoadingState label="Loading shared report…" />
+        </main>
+      </div>
     )
   }
 
   const sharedReport = currentLoadState.report
 
   return (
-    <main className="page report-page">
-      <header className="sample-report-banner">
-        <div>
-          <strong>Shared report · Anonymous · No account needed</strong>
-          <p>
-            A real mock interview report shared read-only. Account and resume
-            details are hidden.
-          </p>
-        </div>
-        <nav className="sample-report-links" aria-label="Shared report">
-          <Link to="/">Run your own interview →</Link>
-          <Link to="/methodology">How we test the judge</Link>
-        </nav>
-      </header>
+    <div className="public-shell">
+      <PublicHeader />
+      <main className="page report-page">
+        <header className="sample-report-banner">
+          <div>
+            <strong>Shared report · Anonymous · Read-only</strong>
+            <p>
+              A real mock interview report shared without login. Account and
+              resume details are omitted.
+            </p>
+          </div>
+          <nav className="sample-report-links" aria-label="Shared report">
+            <Link to="/register">Start your interview</Link>
+            <Link to="/methodology">Read methodology</Link>
+          </nav>
+        </header>
 
-      <VerdictBanner verdict={sharedReport.verdict} />
-      {sharedReport.practice_priorities.length > 0 && (
-        <RecoveryPlan
+        <VerdictBanner verdict={sharedReport.verdict} />
+        {sharedReport.practice_priorities.length > 0 && (
+          <RecoveryPlan
+            verdict={sharedReport.verdict}
+            practicePriorities={sharedReport.practice_priorities}
+          />
+        )}
+        <ReportHeader report={sharedReport} />
+        <ReportScorecard
           verdict={sharedReport.verdict}
-          practicePriorities={sharedReport.practice_priorities}
+          questions={sharedReport.questions}
         />
-      )}
-      <ReportHeader report={sharedReport} />
-      <ReportScorecard
-        verdict={sharedReport.verdict}
-        questions={sharedReport.questions}
-      />
-      {sharedReport.questions.map((question) => (
-        <ReportQuestionCard key={question.position} question={question} />
-      ))}
+        {sharedReport.questions.map((question) => (
+          <ReportQuestionCard key={question.position} question={question} />
+        ))}
 
-      <div className="report-actions">
-        <Link to="/" className="primary-button">
-          Run your own interview →
-        </Link>
-        <Link to="/methodology" className="secondary-button">
-          How we test the judge
-        </Link>
-      </div>
-    </main>
+        <div className="report-actions">
+          <Link to="/register" className="ts-button">
+            <span>Start your interview</span>
+          </Link>
+          <Link to="/methodology" className="secondary-button">
+            Read methodology
+          </Link>
+        </div>
+      </main>
+    </div>
   )
 }

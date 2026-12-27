@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { formatTag, SESSION_LABELS } from './formatTag'
 import { LoadingState } from './LoadingState'
 import { useInterviewVoice } from './useInterviewVoice'
@@ -91,10 +91,10 @@ function ReadyCard({
   starting: boolean
 }) {
   return (
-    <section className="report-question ready-card">
+    <section className="ready-card">
       {state.practice_tag ? (
         <>
-          <h2>Practice drill</h2>
+          <h2>Practice drill ready</h2>
           <p className="ready-summary">
             <strong>{formatTag(state.practice_tag)}</strong> ·{' '}
             {state.question_count} focused questions
@@ -102,7 +102,7 @@ function ReadyCard({
         </>
       ) : (
         <>
-          <h2>We read this job description as</h2>
+          <h2>Confirm role before starting</h2>
           <p className="ready-summary">
             <strong>
               {state.profile?.role} · {state.profile?.seniority}
@@ -119,19 +119,24 @@ function ReadyCard({
           )}
           {state.profile && state.profile.competencies.length > 0 && (
             <p className="ready-competencies">
-              Will probe: {state.profile.competencies.join(', ')}
+              Areas to probe: {state.profile.competencies.join(', ')}
             </p>
           )}
         </>
       )}
-      <button
-        type="button"
-        className="primary-button"
-        onClick={onStart}
-        disabled={starting}
-      >
-        {starting ? 'Starting…' : 'Start interview'}
-      </button>
+      <div className="ready-actions">
+        <button
+          type="button"
+          className="ts-button"
+          onClick={onStart}
+          disabled={starting}
+        >
+          <span>{starting ? 'Starting…' : 'Start interview'}</span>
+        </button>
+        <Link to="/interviews/new" className="secondary-button">
+          Edit job description
+        </Link>
+      </div>
     </section>
   )
 }
@@ -573,8 +578,8 @@ export function InterviewPage() {
           )}
           {voice.voiceError && <p className="error" role="alert">{voice.voiceError}</p>}
           <div className="answer-actions">
-            <button type="submit" className="primary-button" disabled={busy}>
-              {busy ? 'Sending…' : 'Send answer'}
+            <button type="submit" className="ts-button" disabled={busy}>
+              <span>{busy ? 'Sending…' : 'Send answer'}</span>
             </button>
             <button
               type="button"
@@ -583,7 +588,7 @@ export function InterviewPage() {
               disabled={busy}
               title="Recorded as skipped — scores at the floor, no judging of filler"
             >
-              Skip
+              Skip question
             </button>
             {voice.isVoiceInputSupported && (
               <button
@@ -603,14 +608,14 @@ export function InterviewPage() {
 
       {canSubmitFinish && !awaitingAnswer && (
         <div className="finish-row">
-          <p>All questions answered. Ready for your scored report.</p>
+          <p>All questions answered. Grade your transcript to view the report.</p>
           <button
             type="button"
-            className="primary-button"
+            className="ts-button"
             onClick={finishInterview}
             disabled={busy}
           >
-            {busy ? 'Judging…' : 'Finish interview'}
+            <span>{busy ? 'Judging…' : 'Finish interview'}</span>
           </button>
         </div>
       )}

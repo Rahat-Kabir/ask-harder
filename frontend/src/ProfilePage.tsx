@@ -27,7 +27,7 @@ type Stats = {
   quota: Quota
 }
 
-function StatsGrid({ interviews, skills, quota }: Stats) {
+function StatsLedger({ interviews, skills, quota }: Stats) {
   const completed = interviews.filter((i) => i.status === 'complete')
   const scored = interviews.filter((i) => i.overall_score !== null)
   const overallAverage =
@@ -48,38 +48,46 @@ function StatsGrid({ interviews, skills, quota }: Stats) {
   const strongest = skills.length > 1 ? skills[skills.length - 1] : null
 
   return (
-    <div className="score-grid profile-stats">
-      <div>
-        <span>Interviews taken</span>
-        <strong>{interviews.length}</strong>
+    <dl className="rail-ledger">
+      <div className="rail-row">
+        <dt>Interviews left today</dt>
+        <dd>
+          <strong>
+            {quota.remaining} of {quota.limit}
+          </strong>
+        </dd>
       </div>
-      <div>
-        <span>Completed</span>
-        <strong>{completed.length}</strong>
+      <div className="rail-row">
+        <dt>Interviews taken</dt>
+        <dd>
+          <strong>{interviews.length}</strong> ({completed.length} completed)
+        </dd>
       </div>
-      <div>
-        <span>Overall average</span>
-        <strong>{overallAverage}</strong>
+      <div className="rail-row">
+        <dt>Overall average</dt>
+        <dd>
+          <strong>{overallAverage}</strong>
+        </dd>
       </div>
-      <div>
-        <span>Judged answers</span>
-        <strong>{judgedAnswers}</strong>
+      <div className="rail-row">
+        <dt>Judged answers</dt>
+        <dd>
+          <strong>{judgedAnswers}</strong>
+        </dd>
       </div>
-      <div>
-        <span>Weakest skill</span>
-        <strong>{weakest ? formatTag(weakest.tag) : '—'}</strong>
+      <div className="rail-row">
+        <dt>Weakest skill</dt>
+        <dd>
+          <strong>{weakest ? formatTag(weakest.tag) : '—'}</strong>
+        </dd>
       </div>
-      <div>
-        <span>Strongest skill</span>
-        <strong>{strongest ? formatTag(strongest.tag) : '—'}</strong>
+      <div className="rail-row">
+        <dt>Strongest skill</dt>
+        <dd>
+          <strong>{strongest ? formatTag(strongest.tag) : '—'}</strong>
+        </dd>
       </div>
-      <div>
-        <span>Interviews left today</span>
-        <strong>
-          {quota.remaining} of {quota.limit}
-        </strong>
-      </div>
-    </div>
+    </dl>
   )
 }
 
@@ -106,20 +114,21 @@ function ResumeEditor({ initial }: { initial: string }) {
   }
 
   return (
-    <section className="report-question">
-      <h2>Resume</h2>
+    <section className="workspace-card">
+      <h2>Saved resume</h2>
       <p className="profile-danger-warning">
-        Saved once, auto-filled into every new interview — questions can probe
-        your actual claims.
+        Prefilled into every new interview so questions can probe claims from
+        your background. Leave blank and save to clear.
       </p>
       <label className="resume-label">
+        Resume highlights
         <textarea
           value={text}
           onChange={(event) => {
             setText(event.target.value)
             setSavedAt(null)
           }}
-          rows={6}
+          rows={7}
           maxLength={MAX_RESUME_CHARS}
           placeholder="Paste resume highlights — claims an interviewer could probe."
         />
@@ -128,11 +137,11 @@ function ResumeEditor({ initial }: { initial: string }) {
       <div className="report-actions">
         <button
           type="button"
-          className="primary-button"
+          className="ts-button"
           onClick={save}
           disabled={saving}
         >
-          {saving ? 'Saving…' : 'Save resume'}
+          <span>{saving ? 'Saving…' : 'Save resume'}</span>
         </button>
         {savedAt !== null && <p className="quota-line">Saved.</p>}
       </div>
@@ -160,11 +169,11 @@ function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
   }
 
   return (
-    <section className="report-question profile-danger">
+    <section className="workspace-card profile-danger">
       <h2>Delete account</h2>
       <p className="profile-danger-warning">
-        Permanently deletes your account and everything in it — interviews,
-        reports, and skill history. This cannot be undone.
+        Permanently deletes your account, interviews, reports, and skill
+        history. This cannot be undone.
       </p>
       {error && <p className="error">{error}</p>}
       {confirming ? (
@@ -175,7 +184,7 @@ function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
             onClick={deleteAccount}
             disabled={deleting}
           >
-            {deleting ? 'Deleting…' : 'Yes, delete everything'}
+            {deleting ? 'Deleting…' : 'Yes, delete account'}
           </button>
           <button
             type="button"
@@ -221,40 +230,44 @@ export function ProfilePage() {
   }, [])
 
   return (
-    <main className="page profile-page">
-      <div className="report-header">
-        <h1>Profile</h1>
-        <p className="lede">
-          {user.email} · member since {formatDate(user.created_at)}
-        </p>
+    <main className="workspace-page ts-spotlight profile-workspace">
+      <h1 className="title">Profile</h1>
+
+      <div className="scope workspace-scope">
+        <span className="scope-pill">
+          {user.email} · joined {formatDate(user.created_at)}
+        </span>
       </div>
 
-      <section className="report-question">
-        <h2>Your numbers</h2>
-        {error && <p className="error">{error}</p>}
-        {!error &&
-          (stats ? (
-            <StatsGrid
-              interviews={stats.interviews}
-              skills={stats.skills}
-              quota={stats.quota}
-            />
-          ) : (
-            <LoadingState label="Loading stats…" />
-          ))}
-        <div className="report-actions">
-          <Link to="/interviews" className="secondary-button">
-            Interview history
-          </Link>
-          <Link to="/skills" className="secondary-button">
-            Skill tracking
-          </Link>
-        </div>
-      </section>
+      <div className="work">
+        <ResumeEditor initial={user.resume_text ?? ''} />
+        <DeleteAccount onDeleted={onLogout} />
+      </div>
 
-      <ResumeEditor initial={user.resume_text ?? ''} />
-
-      <DeleteAccount onDeleted={onLogout} />
+      <aside className="detail workspace-rail" aria-label="Account summary">
+        <section className="workspace-rail-card">
+          <h2>Account summary</h2>
+          {error && <p className="error">{error}</p>}
+          {!error &&
+            (stats ? (
+              <StatsLedger
+                interviews={stats.interviews}
+                skills={stats.skills}
+                quota={stats.quota}
+              />
+            ) : (
+              <LoadingState label="Loading stats…" />
+            ))}
+          <div className="report-actions profile-rail-links">
+            <Link to="/interviews" className="secondary-button">
+              Interview history
+            </Link>
+            <Link to="/skills" className="secondary-button">
+              Skill tracking
+            </Link>
+          </div>
+        </section>
+      </aside>
     </main>
   )
 }

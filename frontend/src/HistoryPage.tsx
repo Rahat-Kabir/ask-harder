@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api, ApiError, type InterviewSummary } from './api'
 import { formatTag, SESSION_LABELS } from './formatTag'
 import { LoadingState } from './LoadingState'
-import { SCORE_MAX } from './scoring'
+import { scoreBand, SCORE_MAX } from './scoring'
 
 const STATUS_LABELS: Record<string, string> = {
   preparing: 'Preparing',
@@ -64,6 +64,9 @@ function HistoryRow({
     }
   }
 
+  const scoreBandName =
+    interview.overall_score !== null ? scoreBand(interview.overall_score) : null
+
   const body = (
     <>
       <div className="history-row-header">
@@ -71,8 +74,8 @@ function HistoryRow({
           {title}
           {` · ${SESSION_LABELS[interview.session_type]}`}
         </span>
-        {interview.overall_score !== null && (
-          <span className="history-score">
+        {interview.overall_score !== null && scoreBandName && (
+          <span className={`history-score band-${scoreBandName}`}>
             {Math.round(interview.overall_score)} / {SCORE_MAX}
           </span>
         )}
@@ -104,13 +107,15 @@ function HistoryRow({
               <>
                 <span className="history-delete-prompt">Delete?</span>
                 <button
+                  type="button"
                   className="history-delete-confirm"
                   onClick={handleDelete}
                   disabled={deleting}
                 >
-                  {deleting ? '…' : 'Yes'}
+                  {deleting ? '…' : 'Delete'}
                 </button>
                 <button
+                  type="button"
                   className="history-delete-cancel"
                   onClick={() => setConfirming(false)}
                   disabled={deleting}
@@ -120,6 +125,7 @@ function HistoryRow({
               </>
             ) : (
               <button
+                type="button"
                 className="history-delete-btn"
                 onClick={() => setConfirming(true)}
                 title="Delete this interview"
@@ -158,7 +164,9 @@ export function HistoryPage() {
     return (
       <main className="page history-page">
         <p className="error">{error}</p>
-        <Link to="/">Back home</Link>
+        <Link to="/" className="landing-link">
+          Back to overview
+        </Link>
       </main>
     )
   }
@@ -176,16 +184,15 @@ export function HistoryPage() {
       <div className="report-header">
         <h1>Interview history</h1>
         <p className="lede">
-          Every interview you've taken — open a report or pick up where you
-          left off.
+          Open a completed report or resume an active interview.
         </p>
       </div>
 
       {interviews.length === 0 ? (
         <div className="skills-empty">
-          <p>No interviews yet. Paste a job description to take your first.</p>
-          <Link to="/interviews/new" className="primary-button">
-            Start interview
+          <p>No interviews yet. Paste a job description to start your first.</p>
+          <Link to="/interviews/new" className="ts-button">
+            <span>Start interview</span>
           </Link>
         </div>
       ) : (

@@ -4,7 +4,7 @@ import { api, ApiError, type SkillAnswer, type SkillDetail } from './api'
 import { EvidenceList } from './EvidenceList'
 import { formatTag } from './formatTag'
 import { LoadingState } from './LoadingState'
-import { overallOf, SCORE_MAX } from './scoring'
+import { overallOf, scoreBand, SCORE_MAX } from './scoring'
 import { useDrill } from './useDrill'
 
 function formatDate(iso: string): string {
@@ -40,14 +40,15 @@ function trendPoints(answers: SkillAnswer[]): TrendPoint[] {
 }
 
 function TrendChart({ points }: { points: TrendPoint[] }) {
-  const width = 320
-  const height = 80
-  const padding = 8
+  const width = 340
+  const height = 96
+  const paddingX = 10
+  const paddingY = 12
   // y maps a 0..100 score to bottom..top
   const x = (index: number) =>
-    padding + (index * (width - 2 * padding)) / (points.length - 1)
+    paddingX + (index * (width - 2 * paddingX)) / (points.length - 1)
   const y = (score: number) =>
-    height - padding - (score / SCORE_MAX) * (height - 2 * padding)
+    height - paddingY - (score / SCORE_MAX) * (height - 2 * paddingY)
   const path = points
     .map((point, index) => `${x(index)},${y(point.average)}`)
     .join(' ')
@@ -61,13 +62,24 @@ function TrendChart({ points }: { points: TrendPoint[] }) {
           .map((point) => Math.round(point.average))
           .join(', ')}`}
       >
+        {[0, 50, 100].map((referenceScore) => (
+          <line
+            key={referenceScore}
+            x1={paddingX}
+            x2={width - paddingX}
+            y1={y(referenceScore)}
+            y2={y(referenceScore)}
+            className="trend-grid-line"
+          />
+        ))}
         <polyline points={path} fill="none" />
         {points.map((point, index) => (
-          <circle key={point.date} cx={x(index)} cy={y(point.average)} r="3" />
+          <circle key={point.date} cx={x(index)} cy={y(point.average)} r="3.5" />
         ))}
       </svg>
       <div className="trend-chart-labels">
         <span>{formatDate(points[0].date)}</span>
+        <span>0–100 scale</span>
         <span>{formatDate(points[points.length - 1].date)}</span>
       </div>
     </div>
@@ -75,13 +87,15 @@ function TrendChart({ points }: { points: TrendPoint[] }) {
 }
 
 function AnswerCard({ answer }: { answer: SkillAnswer }) {
+  const answerScore = overallOf(answer.scores)
+  const band = scoreBand(answerScore)
   return (
     <section className="report-question">
       <header>
         <span className="question-type">{answer.qtype.replace('_', ' ')}</span>
         <span>{formatDate(answer.interview_created_at)}</span>
-        <span className="question-score">
-          {overallOf(answer.scores)} / {SCORE_MAX}
+        <span className={`question-score band-${band}`}>
+          {answerScore} / {SCORE_MAX}
         </span>
       </header>
 
@@ -90,19 +104,19 @@ function AnswerCard({ answer }: { answer: SkillAnswer }) {
       <div className="score-grid">
         <div>
           <span>Correctness</span>
-          <strong>{answer.scores.correctness}</strong>
+          <strong>{answer.scores.correctness} / 5</strong>
         </div>
         <div>
           <span>Depth</span>
-          <strong>{answer.scores.depth}</strong>
+          <strong>{answer.scores.depth} / 5</strong>
         </div>
         <div>
           <span>Structure</span>
-          <strong>{answer.scores.structure}</strong>
+          <strong>{answer.scores.structure} / 5</strong>
         </div>
         <div>
           <span>Communication</span>
-          <strong>{answer.scores.communication}</strong>
+          <strong>{answer.scores.communication} / 5</strong>
         </div>
       </div>
 
@@ -136,7 +150,7 @@ function AnswerCard({ answer }: { answer: SkillAnswer }) {
       <p className="skill-meta">
         Judged by {answer.judge_model} ·{' '}
         <Link to={`/interviews/${answer.interview_id}/report`}>
-          Full interview report
+          Open interview report
         </Link>
       </p>
     </section>
@@ -164,7 +178,9 @@ export function SkillDetailPage() {
     return (
       <main className="page skills-page">
         <p className="error">{error}</p>
-        <Link to="/skills">Back to skills</Link>
+        <Link to="/skills" className="landing-link">
+          Back to skills
+        </Link>
       </main>
     )
   }
@@ -178,30 +194,36 @@ export function SkillDetailPage() {
   }
 
   const points = trendPoints(detail.answers)
+  const detailBand = scoreBand(detail.average)
 
   return (
     <main className="page report-page">
       <div className="report-header">
         <h1>{formatTag(detail.tag)}</h1>
         <p className="lede">
-          Every judged answer behind this score — the receipts, newest first.
+          Every judged answer behind this score, newest first.
         </p>
         <p className="report-overall">
-          Average: <strong>{Math.round(detail.average)} / {SCORE_MAX}</strong>{' '}
-          across{' '}
-          {detail.evaluation_count}{' '}
+          Average:{' '}
+          <strong className={`band-${detailBand}`}>
+            {Math.round(detail.average)} / {SCORE_MAX}
+          </strong>{' '}
+          across {detail.evaluation_count}{' '}
           {detail.evaluation_count === 1 ? 'judged answer' : 'judged answers'}
         </p>
         {points.length >= 2 && <TrendChart points={points} />}
         <div className="report-actions">
           <button
             type="button"
-            className="primary-button"
+            className="ts-button"
             onClick={() => startDrill(detail.tag)}
             disabled={drilling}
           >
-            {drilling ? 'Building your drill…' : 'Drill this skill'}
+            <span>{drilling ? 'Building drill…' : 'Drill this skill'}</span>
           </button>
+          <Link to="/skills" className="secondary-button">
+            All skills
+          </Link>
         </div>
         {drillError && <p className="error">{drillError}</p>}
       </div>
@@ -215,7 +237,7 @@ export function SkillDetailPage() {
 
       <div className="report-actions">
         <Link to="/skills" className="secondary-button">
-          Back to skill tracking
+          Back to skills
         </Link>
       </div>
     </main>

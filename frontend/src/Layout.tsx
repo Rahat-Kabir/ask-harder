@@ -7,8 +7,6 @@ export type LayoutContext = {
   onLogout: () => void
 }
 
-// avatar + dropdown replacing the bare email in the header — a circle reads as
-// "your account" and signals clickability that a raw email string doesn't.
 function AccountMenu({
   email,
   onLogout,
@@ -18,24 +16,26 @@ function AccountMenu({
 }) {
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const { pathname } = useLocation()
   const [menuPath, setMenuPath] = useState(pathname)
 
-  // close on navigation (e.g. after picking Profile) — adjust during render
-  // rather than in an effect, which avoids a cascading re-render
+  // close on navigation without a cascading effect
   if (pathname !== menuPath) {
     setMenuPath(pathname)
     setOpen(false)
   }
 
-  // dismiss on outside-click and Escape, only while open
   useEffect(() => {
     if (!open) return
     function onPointerDown(event: PointerEvent) {
       if (!containerRef.current?.contains(event.target as Node)) setOpen(false)
     }
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') setOpen(false)
+      if (event.key === 'Escape') {
+        setOpen(false)
+        triggerRef.current?.focus()
+      }
     }
     document.addEventListener('pointerdown', onPointerDown)
     document.addEventListener('keydown', onKeyDown)
@@ -48,6 +48,7 @@ function AccountMenu({
   return (
     <div className="account-menu" ref={containerRef}>
       <button
+        ref={triggerRef}
         type="button"
         className="account-avatar"
         aria-label="Your account"
@@ -89,18 +90,22 @@ function isInterviewWorkspace(pathname: string): boolean {
 function SiteFooter() {
   return (
     <footer className="site-footer">
-      <span>ask-harder — a mock interviewer that actually says no.</span>
-      <nav className="site-footer-links" aria-label="Footer">
-        <Link to="/methodology">How we test the judge</Link>
-        <Link to="/sample">Sample report</Link>
-        <a
-          href="https://github.com/Rahat-Kabir/ask-harder"
-          target="_blank"
-          rel="noreferrer"
-        >
-          GitHub
-        </a>
-      </nav>
+      <div className="site-footer-inner">
+        <span>
+          Ask Harder — technical mock interviews graded on your transcript.
+        </span>
+        <nav className="site-footer-links" aria-label="Footer">
+          <Link to="/methodology">Methodology</Link>
+          <Link to="/sample">Sample report</Link>
+          <a
+            href="https://github.com/Rahat-Kabir/ask-harder"
+            target="_blank"
+            rel="noreferrer"
+          >
+            GitHub
+          </a>
+        </nav>
+      </div>
     </footer>
   )
 }
@@ -121,22 +126,31 @@ export function Layout({
 
   return (
     <div className="shell">
-      <header>
-        <Link to="/" className="brand" aria-label="Ask Harder home">
-          <img
-            src="/logo-horizontal-dark.svg"
-            alt="Ask Harder"
-            className="brand-logo"
-          />
-        </Link>
-        <nav className="header-nav" aria-label="Main">
-          <NavLink to="/interviews" end>
-            History
-          </NavLink>
-          <NavLink to="/skills">Skills</NavLink>
-          <NavLink to="/interviews/new">New interview</NavLink>
-        </nav>
-        <AccountMenu email={user.email} onLogout={logout} />
+      <header className="shell-header">
+        <div className="shell-header-inner">
+          <Link to="/" rel="home" className="brand" aria-label="Ask Harder home">
+            <img
+              src="/logo-horizontal-light.svg"
+              alt="Ask Harder"
+              className="brand-logo"
+            />
+          </Link>
+          <nav className="header-nav" aria-label="Main">
+            <NavLink to="/" end>
+              Overview
+            </NavLink>
+            <NavLink to="/interviews" end>
+              History
+            </NavLink>
+            <NavLink to="/skills">Skills</NavLink>
+          </nav>
+          <div className="header-actions">
+            <NavLink to="/interviews/new" className="header-nav-cta">
+              New interview
+            </NavLink>
+            <AccountMenu email={user.email} onLogout={logout} />
+          </div>
+        </div>
       </header>
       <Outlet context={{ user, onLogout } satisfies LayoutContext} />
       {!isInterviewWorkspace(pathname) && <SiteFooter />}

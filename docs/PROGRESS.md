@@ -676,6 +676,24 @@ medium — see [eval_results.md](eval_results.md).
   `Layout.tsx`, and `AuthPage.tsx`). Frontend `lint` + `build` and live
   browser screenshot verified.
 
+- 2026-12-27 — Full frontend visual & copywriting redesign (**Warm Paper
+  Examiner's Dossier**): migrated the entire frontend from the dark serif/glow
+  theme to Warm Paper (`#F7F6F2` paper, `#FFFFFF` cards, `#EFECE5` stone,
+  `#121417` ink, `#C93327`/`#B42B20` vermilion threshold accents,
+  `logo-horizontal-light.svg`, self-hosted `Jost` + `Instrument Sans` fonts
+  with `OFL.txt`), standardized brand naming to `Ask Harder`, and tightened
+  plain-English copy across all routes. Public landing (`LandingPage.tsx`)
+  rebuilt on an asymmetric source/result seam backed live by `sampleReport.ts`
+  and `backend/evals/results/anthropic.json` plus an interactive 3-question
+  sample rubric inspector, separated from dedicated `/login` and `/register`
+  routes (`AuthPage.tsx`); public routes (`/`, `/sample`, `/r/:token`,
+  `/methodology`) share `PublicHeader.tsx`. Signed-in `Home`, `Intake`, and
+  `Profile` rebuilt on a task-first `5fr / 3fr` workspace layout; reports add
+  a verdict threshold bar and color-banded scores across Report, Skills,
+  Skill Detail (with `0–100` trend reference lines), and History. Zero backend
+  or API changes; full CI gates (`ruff`, `pytest tests`, `pytest evals`,
+  frontend `lint` + `build`) and desktop/390px browser checks verified.
+
 ## Known limitations
 
 - FastAPI TestClient emits a Starlette deprecation warning about `httpx2`;

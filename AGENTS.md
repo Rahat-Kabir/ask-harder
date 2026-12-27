@@ -99,14 +99,17 @@ CLAUDE.md.
 | `backend/src/app/skills/service.py` | 310 | Finish-time skill aggregation, trend, `to_hundred` |
 | `backend/src/app/db/models.py` | 200 | All tables (User, Interview, Question, Turn, …) |
 | `backend/evals/conftest.py` | 210 | Eval harness: fixture loading, judge selection, results writer |
-| `frontend/src/api.ts` | 335 | Typed fetch wrapper for `/api/*` |
-| `frontend/src/InterviewPage.tsx` | 565 | SSE chat, answer/skip/finish, judging poll |
-| `frontend/src/useInterviewVoice.ts` | 125 | Browser dictation and optional question playback |
-| `frontend/src/ReportPage.tsx` | 475 | Authenticated report shell, retake comparison, share/drill/delete actions |
-| `frontend/src/ReportSections.tsx` | 360 | Shared report display sections (verdict, scorecard, recovery plan, rubric checklist) |
-| `frontend/src/SharedReportPage.tsx` | 120 | Public `/r/:token` anonymous read-only shared report (no auth) |
-| `frontend/src/SampleReportPage.tsx` + `sampleReport.ts` | 75+360 | Public `/sample` failing report (no auth, static data) |
-| `frontend/src/scoring.ts` | 60 | 1–5 → /100 mapping, bands, labels — mirrors backend scaling |
+| `frontend/src/api.ts` | 345 | Typed fetch wrapper for `/api/*` |
+| `frontend/src/LandingPage.tsx` | 485 | Public landing page (source/result seam, interactive sample inspector, evals, closing CTA) |
+| `frontend/src/AuthPage.tsx` | 135 | Dedicated `/login` and `/register` authentication page |
+| `frontend/src/PublicHeader.tsx` | 25 | Shared top navigation bar for public `/`, `/sample`, `/r/:token`, and `/methodology` routes |
+| `frontend/src/InterviewPage.tsx` | 585 | SSE chat, answer/skip/finish, judging poll |
+| `frontend/src/useInterviewVoice.ts` | 120 | Browser dictation and optional question playback |
+| `frontend/src/ReportPage.tsx` | 450 | Authenticated report shell, retake comparison, share/drill/delete actions |
+| `frontend/src/ReportSections.tsx` | 375 | Shared report display sections (verdict + threshold bar, scorecard, recovery plan, rubric checklist) |
+| `frontend/src/SharedReportPage.tsx` | 125 | Public `/r/:token` anonymous read-only shared report (no auth) |
+| `frontend/src/SampleReportPage.tsx` + `sampleReport.ts` | 60+360 | Public `/sample` failing report (no auth, static data) |
+| `frontend/src/scoring.ts` | 55 | 1–5 → /100 mapping, bands, labels — mirrors backend scaling |
 
 ## Commands
 

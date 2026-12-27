@@ -123,11 +123,11 @@ function ShareReport({
             />
             <button
               type="button"
-              className="primary-button"
+              className="ts-button"
               onClick={() => void copyShareUrl(shareUrl)}
               disabled={working}
             >
-              {copied ? 'Copied' : 'Copy link'}
+              <span>{copied ? 'Copied' : 'Copy link'}</span>
             </button>
           </div>
           <div className="report-actions">
@@ -389,13 +389,15 @@ export function ReportPage() {
           renderPriorityAction={(priority) => (
             <button
               type="button"
-              className="primary-button"
+              className="ts-button"
               onClick={() => startPracticeDrill(priority.tag)}
               disabled={drilling}
             >
-              {drilling && drillingPriorityTag === priority.tag
-                ? 'Building your drill…'
-                : 'Drill this skill'}
+              <span>
+                {drilling && drillingPriorityTag === priority.tag
+                  ? 'Building drill…'
+                  : 'Drill this skill'}
+              </span>
             </button>
           )}
         />
@@ -428,16 +430,18 @@ export function ReportPage() {
           <div className="report-actions">
             <button
               type="button"
-              className="primary-button"
+              className="ts-button"
               onClick={() => startPracticeDrill(weakest.tag)}
               disabled={drilling}
             >
-              {drilling && drillingPriorityTag === weakest.tag
-                ? 'Building your drill…'
-                : 'Drill it'}
+              <span>
+                {drilling && drillingPriorityTag === weakest.tag
+                  ? 'Building drill…'
+                  : `Drill ${formatTag(weakest.tag)}`}
+              </span>
             </button>
             <Link to={`/skills/${weakest.tag}`} className="secondary-button">
-              See the receipts
+              Inspect skill history
             </Link>
           </div>
         </section>
@@ -453,21 +457,23 @@ export function ReportPage() {
       <div className="report-actions">
         <button
           type="button"
-          className="primary-button"
+          className="ts-button"
           onClick={retake}
           disabled={retaking}
         >
-          {retaking
-            ? 'Building your interview…'
-            : report.practice_tag
-              ? 'Drill this skill again'
-              : 'Retake this interview'}
+          <span>
+            {retaking
+              ? 'Building interview…'
+              : report.practice_tag
+                ? 'Drill this skill again'
+                : 'Retake this interview'}
+          </span>
         </button>
         <Link to="/interviews/new" className="secondary-button">
-          Start another interview
+          New interview
         </Link>
         <Link to="/skills" className="secondary-button">
-          View skill tracking
+          All skills
         </Link>
       </div>
 

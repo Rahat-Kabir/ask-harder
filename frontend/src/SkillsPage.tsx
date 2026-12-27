@@ -3,11 +3,12 @@ import { Link } from 'react-router-dom'
 import { api, ApiError, type Skill } from './api'
 import { formatTag } from './formatTag'
 import { LoadingState } from './LoadingState'
-import { SCORE_MAX } from './scoring'
+import { scoreBand, SCORE_MAX } from './scoring'
 
 function SkillRow({ skill }: { skill: Skill }) {
   // average already arrives on the 0-100 scale, so it is its own bar percentage
   const percent = skill.average
+  const band = scoreBand(skill.average)
   return (
     <li className="skill-row">
       <Link to={`/skills/${skill.tag}`} className="skill-row-link">
@@ -24,7 +25,7 @@ function SkillRow({ skill }: { skill: Skill }) {
                 {skill.trend >= 0 ? '▲' : '▼'} {Math.abs(Math.round(skill.trend))}
               </span>
             )}
-            <span className="skill-average">
+            <span className={`skill-average band-${band}`}>
               {Math.round(skill.average)} / {SCORE_MAX}
             </span>
           </span>
@@ -37,12 +38,15 @@ function SkillRow({ skill }: { skill: Skill }) {
           aria-valuenow={Math.round(skill.average)}
           aria-label={`${skill.tag}: ${Math.round(skill.average)} out of ${SCORE_MAX}`}
         >
-          <div className="skill-bar-fill" style={{ width: `${percent}%` }} />
+          <div
+            className={`skill-bar-fill band-${band}`}
+            style={{ width: `${percent}%` }}
+          />
         </div>
         <p className="skill-meta">
           {skill.evaluation_count}{' '}
           {skill.evaluation_count === 1 ? 'judged answer' : 'judged answers'} ·
-          view the receipts
+          Inspect answers
         </p>
       </Link>
     </li>
@@ -66,7 +70,9 @@ export function SkillsPage() {
     return (
       <main className="page skills-page">
         <p className="error">{error}</p>
-        <Link to="/">Back home</Link>
+        <Link to="/" className="landing-link">
+          Back to overview
+        </Link>
       </main>
     )
   }
@@ -84,16 +90,15 @@ export function SkillsPage() {
       <div className="report-header">
         <h1>Skill tracking</h1>
         <p className="lede">
-          Averages from your judged answers, weakest first. More interviews sharpen
-          the picture.
+          Running averages across all judged answers, ordered weakest first.
         </p>
       </div>
 
       {skills.length === 0 ? (
         <div className="skills-empty">
           <p>Finish an interview to start tracking your skills.</p>
-          <Link to="/interviews/new" className="primary-button">
-            Start interview
+          <Link to="/interviews/new" className="ts-button">
+            <span>Start interview</span>
           </Link>
         </div>
       ) : (

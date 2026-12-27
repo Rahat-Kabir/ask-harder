@@ -118,16 +118,47 @@ function candidateTurns(turns: Report['questions'][0]['turns']) {
 }
 
 export function VerdictBanner({ verdict }: { verdict: Verdict }) {
+  const decisionText =
+    verdict.decision === 'pass'
+      ? 'Pass'
+      : verdict.decision === 'borderline'
+        ? 'Borderline'
+        : 'No'
+  const fillBand =
+    verdict.decision === 'pass'
+      ? 'high'
+      : verdict.decision === 'borderline'
+        ? 'mid'
+        : 'low'
+
   return (
     <section className={`verdict verdict-${verdict.decision}`}>
-      <span className="verdict-label">
-        {verdict.decision === 'pass'
-          ? 'Pass'
-          : verdict.decision === 'borderline'
-            ? 'Borderline'
-            : 'No'}
-      </span>
-      <h2 className="verdict-headline">{verdict.headline}</h2>
+      <div className="verdict-top">
+        <div>
+          <span className="verdict-label">{decisionText}</span>
+          <h2 className="verdict-headline">{verdict.headline}</h2>
+        </div>
+        <div className="verdict-score-summary">
+          <strong>{Math.round(verdict.overall)}</strong>
+          <span>
+            / {SCORE_MAX} · {verdict.bar} to pass
+          </span>
+        </div>
+      </div>
+      <div
+        className="threshold-meter verdict-threshold-meter"
+        role="img"
+        aria-label={`Scored ${Math.round(verdict.overall)} out of ${SCORE_MAX} against a ${verdict.bar} passing bar`}
+      >
+        <div
+          className={`threshold-fill band-${fillBand}`}
+          style={{ width: `${Math.min(100, Math.max(0, verdict.overall))}%` }}
+        />
+        <div
+          className="threshold-pin"
+          style={{ left: `${Math.min(100, Math.max(0, verdict.bar))}%` }}
+        />
+      </div>
       <p className="verdict-rationale">{verdict.rationale}</p>
     </section>
   )
@@ -164,7 +195,9 @@ export function RecoveryPlan({
               <span className="practice-priority-number">
                 Priority {index + 1}
               </span>
-              <span className="practice-priority-score">
+              <span
+                className={`practice-priority-score band-${scoreBand(priority.score)}`}
+              >
                 {Math.round(priority.score)} / {SCORE_MAX}
               </span>
             </div>
